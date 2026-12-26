@@ -48,6 +48,6 @@ test("native detector exposes generic person and sports-ball detections, never r
 
 test("native detector serializes inference and releases image and detector resources", () => {
   assert.match(nativeModule, /synchronized\(detectorLock\)/);
-  assert.match(nativeModule, /finally\s*\{\s*mpImage\.close\(\)\s*bitmap\.recycle\(\)/);
+  assert.match(nativeModule, /finally\s*\{\s*mpImage\?\.close\(\)\s*bitmap\.recycle\(\)/);
   assert.match(nativeModule, /OnDestroy\s*\{[\s\S]*?detector\?\.close\(\)/);
 });
