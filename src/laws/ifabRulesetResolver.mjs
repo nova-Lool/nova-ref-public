@@ -3,7 +3,7 @@
  * Metadata-only: this module never embeds or reproduces IFAB law text.
  * A missing competition transition decision fails closed.
  */
-import registry from '../../law_registry/ifab_laws_2026_27.json';
+import { IFAB_REGISTRY as registry } from './ifabRegistry.mjs';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ALLOWED_HOSTS = new Set(['theifab.com', 'www.theifab.com', 'downloads.theifab.com']);
