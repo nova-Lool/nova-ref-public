@@ -1,0 +1,29 @@
+name: IFAB ruleset runtime tests
+on:
+  pull_request:
+    paths:
+      - "law_registry/**"
+      - "src/laws/**"
+      - "tests/ifab-ruleset-resolver.test.mjs"
+      - ".github/workflows/ifab-ruleset-runtime.yml"
+  push:
+    branches:
+      - feat/ifab-ruleset-runtime
+    paths:
+      - "law_registry/**"
+      - "src/laws/**"
+      - "tests/ifab-ruleset-resolver.test.mjs"
+      - ".github/workflows/ifab-ruleset-runtime.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ifab-ruleset-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run IFAB ruleset resolver tests
+        run: node --test tests/ifab-ruleset-resolver.test.mjs
