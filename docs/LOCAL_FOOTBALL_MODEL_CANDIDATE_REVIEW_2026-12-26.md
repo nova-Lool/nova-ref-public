@@ -74,14 +74,16 @@ This review does not authorize network access from the mobile analysis runtime. 
 
 - The Hugging Face model card declares **Apache-2.0** for this repository and describes a YOLO26l detector for football broadcast footage.
 - Its published class map is: 0 Ball, 1 Player, 2 Referee, 3 Goalkeeper.
-- The documented loading path downloads a `.pt` checkpoint and loads it through the Ultralytics Python package. The reviewed model card does not document a ready-to-ship `.tflite`/LiteRT artifact, an Android runtime integration, a benchmark, or validation metrics. The repository page reports approximately 80.7 MB for the repository; this is not a verified installed-model size.
+- The repository currently exposes a single `player_detector.pt` checkpoint of **53.1 MB** (Xet file listing); the repository tree is pinned in the source review to commit `101de28525e0a8573e5a27c9652fbeb45196f3e9`. The documented loading path downloads a `.pt` checkpoint and loads it through the Ultralytics Python package. The reviewed model card does not document a ready-to-ship `.tflite`/LiteRT artifact, an Android runtime integration, a benchmark, or validation metrics.
 - Ultralytics' current LiteRT documentation says its YOLO26 export can produce a `.tflite` artifact for mobile. However, the same documentation states that bundling a YOLO26 LiteRT export in a closed-source app requires an Ultralytics Enterprise License unless a separate agreement applies; the AGPL-3.0 route requires the applicable source disclosure. The model-card Apache-2.0 declaration must not be treated as overriding the separate framework/runtime licensing terms.
+- Hugging Face's file scanner reports 28 detected pickle imports in `player_detector.pt`, including PyTorch and Ultralytics classes. This is not proof of malicious content, but it means the checkpoint must be treated as executable/untrusted serialization: do not load it in a privileged or production environment, and do not run it on the phone. If it is ever examined, use an isolated, disposable environment and verify the pinned revision and SHA-256 first.
 - The current NOVA REF Android native implementation uses MediaPipe Tasks ObjectDetector. MediaPipe's ObjectDetector API requires a TFLite model with mandatory metadata and a specific DetectionPostProcess output signature. No evidence reviewed establishes that the candidate's YOLO26 export satisfies this interface. A raw `.pt` file cannot be substituted for the currently installed MediaPipe model asset.
 - Decision: **RESEARCH CANDIDATE ONLY — DO NOT DOWNLOAD INTO THE APP, BUNDLE, EXPORT, OR SHIP YET.** First obtain written confirmation of the model-weight provenance and commercial redistribution rights, resolve Ultralytics framework/export licensing for NOVA REF's distribution model, inspect the exact checkpoint and its hash, then prove a compatible offline LiteRT/ONNX/NCNN path with a reproducible Android decoder and benchmark. Do not send user media to hosted inference or model providers.
 
 Sources:
 - https://huggingface.co/mobadam/football-player-detection
-- https://huggingface.co/mobadam/football-player-detection/tree/main
+- https://huggingface.co/mobadam/football-player-detection/tree/101de28525e0a8573e5a27c9652fbeb45196f3e9
+- https://huggingface.co/mobadam/football-player-detection/blob/101de28525e0a8573e5a27c9652fbeb45196f3e9/player_detector.pt
 - https://docs.ultralytics.com/integrations/litert
 - https://developers.google.com/edge/api/mediapipe/python/mp/tasks/vision/ObjectDetector
 
