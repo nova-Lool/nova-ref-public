@@ -9,6 +9,13 @@ test('selects 2026/27 for a competition beginning after effective date', () => {
   assert.equal(result.legalAssessmentPermitted,false);
 });
 
+test('explains that match and competition metadata have not been collected', () => {
+  const result = resolveIfabRuleset({});
+  assert.equal(result.status,'UNVERIFIED_RULESET');
+  assert.equal(result.reason,'MATCH_AND_COMPETITION_METADATA_NOT_COLLECTED');
+  assert.deepEqual(result.missing,['matchDate','competitionStartDate']);
+});
+
 test('fails closed when match date is before registered edition', () => {
   const result = resolveIfabRuleset({matchDate:'2026-06-30',competitionStartDate:'2026-06-01'});
   assert.equal(result.status,'UNVERIFIED_RULESET');
