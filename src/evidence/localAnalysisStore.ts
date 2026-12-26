@@ -28,6 +28,8 @@ export type LocalAnalysisRecord = {
     reason: string;
     missing: string[];
     legalAssessmentPermitted: false;
+    selectedBy?: string;
+    transitionReview?: { reviewerId: string; verifiedAt: string; evidenceUrl: string };
   };
   schemaVersion: 1;
   id: string;
