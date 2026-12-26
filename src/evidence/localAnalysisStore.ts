@@ -20,6 +20,17 @@ export type LocalAnalysisFrame = {
 
 export type LocalAnalysisRecord = {
   performance?: FramePerformanceSummary;
+  rulesetReview?: {
+    status: 'UNVERIFIED_RULESET' | 'RULESET_SELECTED_METADATA_ONLY';
+    edition: string | null;
+    effectiveFrom: string | null;
+    sourceStatus: string;
+    reason: string;
+    missing: string[];
+    legalAssessmentPermitted: false;
+    selectedBy?: string;
+    transitionReview?: { reviewerId: string; verifiedAt: string; evidenceUrl: string };
+  };
   schemaVersion: 1;
   id: string;
   evidenceId: string;
@@ -64,6 +75,7 @@ function recordFile(id: string) {
 export async function saveLocalAnalysis(input: {
   evidenceId: string;
   incidentReview?: LocalAnalysisRecord['incidentReview'];
+  rulesetReview?: LocalAnalysisRecord['rulesetReview'];
   sourceVideoSha256: string;
   temporalTracking?: TemporalTracklets;
   performance?: FramePerformanceSummary;
@@ -100,6 +112,7 @@ export async function saveLocalAnalysis(input: {
     status: 'OBJECT_DETECTION_COMPLETED',
     decisionStatus: 'REFEREE_MODEL_NOT_VALIDATED',
     ...(input.incidentReview ? { incidentReview: input.incidentReview } : {}),
+    ...(input.rulesetReview ? { rulesetReview: input.rulesetReview } : {}),
     modelId: input.frames[0]?.result.modelId ?? null,
     modelScope: 'GENERIC_COCO_OBJECT_DETECTION_ONLY',
     refereeDecisionIssued: false,

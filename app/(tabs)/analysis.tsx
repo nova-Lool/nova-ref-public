@@ -10,6 +10,7 @@ import {evaluateDecisionReadiness, type IncidentType} from '../../src/referee/de
 import {describeDecisionReadiness, localizeEvidenceRequirement, localizeReadinessReason} from '../../src/referee/readinessPresentation.mjs';
 import {reconcileEvidenceSelection} from '../../src/evidence/newEvidenceSelection.mjs';
 import {buildEvidenceTimelineEntries} from '../../src/evidence/evidenceTimeline.mjs';
+import {resolveIfabRuleset} from '../../src/laws/ifabRulesetResolver.mjs';
 
 const C={bg:'#070B14',surface:'#0D1625',panel:'#111E30',line:'#263B56',mint:'#75E2CF',cyan:'#6ABCEB',white:'#F3F7FC',muted:'#9EADC2',amber:'#F0C77A',red:'#F08E8E'};
 type AuditState='idle'|'running'|'passed'|'failed';
@@ -190,9 +191,24 @@ export default function AnalysisRoomScreen(){
     humanReviewRequired:true as const,
     evaluatedAt:new Date().toISOString(),
    };
+   // Match date and competition transition data are not yet captured by local evidence intake.
+   // Fail closed: persist the explicit missing-data state instead of guessing an IFAB edition.
+   const ruleset=resolveIfabRuleset({});
+   const rulesetReview={
+    status:ruleset.status,
+    edition:ruleset.edition,
+    effectiveFrom:ruleset.effectiveFrom,
+    sourceStatus:ruleset.sourceStatus,
+    reason:ruleset.reason,
+    missing:[...ruleset.missing],
+    legalAssessmentPermitted:false as const,
+    ...(ruleset.selectedBy ? {selectedBy:ruleset.selectedBy} : {}),
+    ...(ruleset.transitionReview ? {transitionReview:{...ruleset.transitionReview}} : {}),
+   };
    const saved=await saveLocalAnalysis({
     evidenceId:current.id,
     incidentReview,
+    rulesetReview,
     temporalTracking,
     performance,
     sourceVideoSha256:current.sha256,
