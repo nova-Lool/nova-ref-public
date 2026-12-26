@@ -90,3 +90,46 @@ Sources:
 ## Updated disposition
 
 The mobadam YOLO26l candidate improves the research shortlist for football-specific object classes, but it does **not** change the integration decision: there is still no candidate proven to satisfy all of NOVA REF's requirements for permissive end-to-end licensing, compatible Android packaging, reproducible offline inference, measured device performance, and validated detection accuracy. The current generic COCO detector remains observation-only. Automated referee decisions remain disabled.
+
+
+### 7. Dura-S/reco-yolo26s-football — ONNX runtime path exists, but reject for product use
+
+- The model card publishes both `best.pt` (20.8 MB) and `best.onnx` (39.5 MB), with an ONNX Runtime CPU example. This is useful evidence that an exported football detector can be consumed without loading the Ultralytics Python package at inference time.
+- The repository declares **AGPL-3.0**. Using ONNX Runtime instead of Ultralytics Python does not remove the model's declared license obligations.
+- Its documented training footage comes from one camera-rig type; the card warns that generalization to other camera geometry and full-pitch 11-a-side footage is unmeasured. Ball recall is explicitly identified as weak, with false positives on white boots/socks at low thresholds. The referee class is limited by the kit colours in its training footage.
+- It detects ball/player/referee only. It does not provide tracking, re-identification, team assignment, pitch calibration, incident recognition, or referee-law decisions.
+- Decision: **REJECT for bundling in the current closed-source/free-first NOVA REF product**. Keep only as a technical reference for ONNX tensor preprocessing, output decoding, and the need for ball-specific temporal corroboration. No checkpoint downloaded or executed.
+
+Source:
+- https://huggingface.co/Dura-S/reco-yolo26s-football
+
+### 8. izzicooki/yolo11-soccer-player-detection — reject
+
+- The model card describes a YOLO11 nano checkpoint for player/referee only; it does not detect the ball.
+- The published snapshot is from epoch 15 of a planned 50-epoch run. The card reports mAP50 60.51% and mAP50-95 32.90% on its development validation split, and explicitly warns that these are not independent test results and that referee classification is challenging.
+- The model card points to Ultralytics AGPL-3.0 licensing for the software/models. The underlying SoccerNet-GSR data rights must also be reviewed separately before any product training or redistribution.
+- Decision: **REJECT for current product integration**. It lacks ball detection, independent validation, and a clear permissive end-to-end license path.
+
+Source:
+- https://huggingface.co/izzicooki/yolo11-soccer-player-detection
+
+### 9. RF-DETR — preferred permissive architecture to investigate, but no proven football checkpoint yet
+
+- Roboflow describes the RF-DETR detection family (Nano through Large) and Python package as Apache-2.0, with local export options including ONNX. The same source distinguishes other model sizes/add-ons with separate PML terms; those must not be conflated with the Apache-2.0 family.
+- The football example remains an architecture/demo path, not proof of an available, rights-cleared pretrained football checkpoint for this app. No model weights, football training set, or Android latency/accuracy evidence have been admitted to NOVA REF.
+- Decision: **PREFERRED RESEARCH/TRAINING ROUTE ONLY**. If pursued, use only Apache-2.0 RF-DETR detection sizes and a separately rights-cleared dataset with explicit commercial redistribution/training permissions. Train and export in a controlled build environment, then validate a pure offline Android runtime and its complete license notices before integration.
+
+Sources:
+- https://roboflow.com/build/player-tracking-app
+- https://github.com/roboflow/sports/tree/main/examples/soccer
+
+## Updated candidate decision matrix
+
+| Candidate | Football classes | Artifact/runtime evidence | License / rights status | Decision |
+|---|---|---|---|---|
+| mobadam YOLO26l | Ball, player, referee, goalkeeper | 53.1 MB PT; no validated Android artifact | Model card Apache-2.0, but Ultralytics app/export licensing unresolved for closed source | Research only |
+| Dura-S reco YOLO26s | Ball, player, referee | 39.5 MB ONNX + ONNX Runtime example | AGPL-3.0; narrow camera domain | Reject |
+| izzicooki YOLO11n | Player, referee | PT / Ultralytics path; no ball | AGPL-3.0; early checkpoint; SoccerNet data caveats | Reject |
+| RF-DETR detection | Depends on separately trained labels | ONNX export supported by project materials; no admitted football checkpoint | Apache-2.0 for Nano–Large detection family; dataset must be separately cleared | Preferred research route |
+
+**No candidate is approved for app integration.** The next admissible engineering milestone is a rights-cleared RF-DETR training/evaluation prototype using licensed football imagery, followed by ONNX Android CPU compatibility, memory/latency measurements, and a match-disjoint held-out evaluation. This prototype must not alter the production app until it passes those gates. User clips and derived evidence remain strictly on-device.
