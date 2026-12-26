@@ -1,0 +1,27 @@
+name: Football dataset intake validator
+on:
+  pull_request:
+    paths:
+      - "research/football_dataset/**"
+      - "tests/research/**"
+      - ".github/workflows/football-dataset-validator.yml"
+  push:
+    branches:
+      - research/football-dataset-audit-harness
+    paths:
+      - "research/football_dataset/**"
+      - "tests/research/**"
+      - ".github/workflows/football-dataset-validator.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-validator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run dependency-free synthetic tests
+        run: python -m unittest discover -s tests/research -p "test_*.py" -v
