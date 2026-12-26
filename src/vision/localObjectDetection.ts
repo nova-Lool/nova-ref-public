@@ -5,7 +5,8 @@ export type LocalVisionStatus = {
   platform: 'android' | 'unsupported';
   modelId: string | null;
   modelAvailable: boolean;
-  status: 'MODEL_AVAILABLE_NOT_INITIALIZED' | 'MODEL_NOT_INSTALLED' | 'UNSUPPORTED_PLATFORM' | 'NATIVE_MODULE_UNAVAILABLE';
+  status: 'MODEL_READY' | 'MODEL_NOT_INSTALLED' | 'MODEL_INITIALIZATION_FAILED' | 'UNSUPPORTED_PLATFORM' | 'NATIVE_MODULE_UNAVAILABLE';
+  modelError: string | null;
   modelScope: 'GENERIC_COCO_OBJECT_DETECTION_ONLY' | 'UNAVAILABLE';
   refereeDecisionModel: false;
 };
@@ -34,7 +35,7 @@ export type LocalFrameDetectionResult = {
 };
 
 type NativeVisionModule = {
-  getModelStatus(): Promise<Omit<LocalVisionStatus, 'status'> & { status: string }>;
+  getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
 };
 
@@ -49,6 +50,7 @@ export async function getLocalVisionStatus(): Promise<LocalVisionStatus> {
       modelId: null,
       modelAvailable: false,
       status: 'UNSUPPORTED_PLATFORM',
+      modelError: null,
       modelScope: 'UNAVAILABLE',
       refereeDecisionModel: false,
     };
@@ -59,7 +61,8 @@ export async function getLocalVisionStatus(): Promise<LocalVisionStatus> {
       platform: 'android',
       modelId: status.modelId,
       modelAvailable: status.modelAvailable,
-      status: status.modelAvailable ? 'MODEL_AVAILABLE_NOT_INITIALIZED' : 'MODEL_NOT_INSTALLED',
+      status: status.status === 'MODEL_READY' ? 'MODEL_READY' : status.status === 'MODEL_INITIALIZATION_FAILED' ? 'MODEL_INITIALIZATION_FAILED' : 'MODEL_NOT_INSTALLED',
+      modelError: status.modelError ?? null,
       modelScope: 'GENERIC_COCO_OBJECT_DETECTION_ONLY',
       refereeDecisionModel: false,
     };
@@ -69,6 +72,7 @@ export async function getLocalVisionStatus(): Promise<LocalVisionStatus> {
       modelId: null,
       modelAvailable: false,
       status: 'NATIVE_MODULE_UNAVAILABLE',
+      modelError: 'NATIVE_MODULE_UNAVAILABLE',
       modelScope: 'UNAVAILABLE',
       refereeDecisionModel: false,
     };
