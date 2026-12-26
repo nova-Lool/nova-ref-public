@@ -32,7 +32,9 @@ function unverified(reason, missing = []) {
  *  competitionStartDate?: string,
  *  competitionEndDate?: string,
  *  transitionDecision?: 'ADOPTED_2026_27'|'DELAYED_UNTIL_COMPETITION_END',
- *  transitionEvidenceUrl?: string
+ *  transitionEvidenceUrl?: string,
+ *  transitionVerifiedBy?: string,
+ *  transitionVerifiedAt?: string
  * }} input
  */
 export function resolveIfabRuleset(input) {
@@ -47,6 +49,19 @@ export function resolveIfabRuleset(input) {
     return unverified('COMPETITION_START_DATE_REQUIRED_FOR_TRANSITION_CHECK', ['competitionStartDate']);
   }
 
+  if (input.competitionStartDate > input.matchDate) {
+    return unverified('COMPETITION_START_AFTER_MATCH_DATE', ['competitionStartDate on or before matchDate']);
+  }
+  if (input.competitionEndDate !== undefined) {
+    if (!validDate(input.competitionEndDate)) return unverified('INVALID_COMPETITION_END_DATE', ['valid competitionEndDate']);
+    if (input.competitionEndDate < input.competitionStartDate) {
+      return unverified('COMPETITION_END_BEFORE_START', ['competitionEndDate on or after competitionStartDate']);
+    }
+    if (input.competitionEndDate < input.matchDate) {
+      return unverified('MATCH_AFTER_COMPETITION_END', ['competitionEndDate on or after matchDate']);
+    }
+  }
+
   if (input.competitionStartDate < effective) {
     if (!['ADOPTED_2026_27', 'DELAYED_UNTIL_COMPETITION_END'].includes(input.transitionDecision)) {
       return unverified('COMPETITION_TRANSITION_DECISION_NOT_VERIFIED', ['documented competition transition decision']);
@@ -56,7 +71,16 @@ export function resolveIfabRuleset(input) {
     }
     let url;
     try { url = new URL(input.transitionEvidenceUrl); } catch { return unverified('INVALID_COMPETITION_EVIDENCE_URL'); }
-    if (url.protocol !== 'https:') return unverified('INVALID_COMPETITION_EVIDENCE_URL');
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return unverified('INVALID_COMPETITION_EVIDENCE_URL');
+    if (typeof input.transitionVerifiedBy !== 'string' || !input.transitionVerifiedBy.trim()) {
+      return unverified('COMPETITION_TRANSITION_HUMAN_REVIEW_REQUIRED', ['reviewer identity confirming the source content and applicability']);
+    }
+    if (!validDate(input.transitionVerifiedAt)) {
+      return unverified('COMPETITION_TRANSITION_VERIFICATION_DATE_REQUIRED', ['transitionVerifiedAt']);
+    }
+    if (input.transitionVerifiedAt < '2026-07-01' || input.transitionVerifiedAt > input.matchDate) {
+      return unverified('COMPETITION_TRANSITION_VERIFICATION_DATE_INVALID', ['verification date on or after 2026-07-01 and not after matchDate']);
+    }
     if (input.transitionDecision === 'DELAYED_UNTIL_COMPETITION_END') {
       if (!validDate(input.competitionEndDate)) return unverified('COMPETITION_END_DATE_REQUIRED', ['competitionEndDate']);
       if (input.matchDate <= input.competitionEndDate) {
@@ -75,7 +99,8 @@ export function resolveIfabRuleset(input) {
       arabic: edition.official_arabic_pdf_url,
       index: edition.official_documents_index_url,
     }),
-    selectedBy: 'MATCH_DATE_AND_DOCUMENTED_COMPETITION_TRANSITION',
+    selectedBy: input.competitionStartDate < effective ? 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION' : 'MATCH_DATE_AND_COMPETITION_START_DATE',
+    ...(input.competitionStartDate < effective ? { transitionReview: Object.freeze({ reviewerId: input.transitionVerifiedBy.trim(), verifiedAt: input.transitionVerifiedAt, evidenceUrl: new URL(input.transitionEvidenceUrl).toString() }) } : {}),
     legalAssessmentPermitted: false,
     warning: 'Edition metadata selected only. Exact law section text must be checked against the official IFAB source for this case.',
   });
