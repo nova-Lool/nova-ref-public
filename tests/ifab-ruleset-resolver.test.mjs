@@ -26,9 +26,66 @@ test('requires official competition evidence for early adoption', () => {
 });
 
 test('does not select 2026/27 while a competition explicitly delays implementation', () => {
-  const result = resolveIfabRuleset({matchDate:'2026-08-10',competitionStartDate:'2026-05-01',competitionEndDate:'2026-12-01',transitionDecision:'DELAYED_UNTIL_COMPETITION_END',transitionEvidenceUrl:'https://example.org/competition-rules'});
+  const result = resolveIfabRuleset({matchDate:'2026-08-10',competitionStartDate:'2026-05-01',competitionEndDate:'2026-12-01',transitionDecision:'DELAYED_UNTIL_COMPETITION_END',transitionEvidenceUrl:'https://example.org/competition-rules',transitionVerifiedBy:'reviewer-1',transitionVerifiedAt:'2026-07-02'});
   assert.equal(result.status,'UNVERIFIED_RULESET');
   assert.equal(result.reason,'COMPETITION_RETAINED_PREVIOUS_EDITION');
+});
+
+
+test('HTTPS evidence URL alone cannot verify a competition transition', () => {
+  const result = resolveIfabRuleset({
+    matchDate:'2026-07-10',
+    competitionStartDate:'2026-05-01',
+    transitionDecision:'ADOPTED_2026_27',
+    transitionEvidenceUrl:'https://example.org/anything'
+  });
+  assert.equal(result.status,'UNVERIFIED_RULESET');
+  assert.equal(result.reason,'COMPETITION_TRANSITION_HUMAN_REVIEW_REQUIRED');
+});
+
+test('requires a dated human review for a competition transition', () => {
+  const result = resolveIfabRuleset({
+    matchDate:'2026-07-10',
+    competitionStartDate:'2026-05-01',
+    transitionDecision:'ADOPTED_2026_27',
+    transitionEvidenceUrl:'https://example.org/official-rules',
+    transitionVerifiedBy:'reviewer-1'
+  });
+  assert.equal(result.status,'UNVERIFIED_RULESET');
+  assert.equal(result.reason,'COMPETITION_TRANSITION_VERIFICATION_DATE_REQUIRED');
+});
+
+test('rejects a competition start date after the match date', () => {
+  const result = resolveIfabRuleset({matchDate:'2026-08-10',competitionStartDate:'2026-08-11'});
+  assert.equal(result.status,'UNVERIFIED_RULESET');
+  assert.equal(result.reason,'COMPETITION_START_AFTER_MATCH_DATE');
+});
+
+test('rejects a competition end date before its start date', () => {
+  const result = resolveIfabRuleset({matchDate:'2026-08-10',competitionStartDate:'2026-08-01',competitionEndDate:'2026-07-31'});
+  assert.equal(result.status,'UNVERIFIED_RULESET');
+  assert.equal(result.reason,'COMPETITION_END_BEFORE_START');
+});
+
+test('rejects a match date after the competition end date', () => {
+  const result = resolveIfabRuleset({matchDate:'2026-08-10',competitionStartDate:'2026-08-01',competitionEndDate:'2026-08-09'});
+  assert.equal(result.status,'UNVERIFIED_RULESET');
+  assert.equal(result.reason,'MATCH_AFTER_COMPETITION_END');
+});
+
+test('records the reviewer evidence when a transition was manually reviewed', () => {
+  const result = resolveIfabRuleset({
+    matchDate:'2026-07-10',
+    competitionStartDate:'2026-05-01',
+    transitionDecision:'ADOPTED_2026_27',
+    transitionEvidenceUrl:'https://example.org/official-rules',
+    transitionVerifiedBy:'reviewer-1',
+    transitionVerifiedAt:'2026-07-02'
+  });
+  assert.equal(result.status,'RULESET_SELECTED_METADATA_ONLY');
+  assert.equal(result.selectedBy,'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION');
+  assert.equal(result.transitionReview.reviewerId,'reviewer-1');
+  assert.equal(result.legalAssessmentPermitted,false);
 });
 
 test('citation accepts official IFAB source but remains index-only by default', () => {
