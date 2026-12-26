@@ -38,6 +38,9 @@ function unverified(reason, missing = []) {
  * }} input
  */
 export function resolveIfabRuleset(input) {
+  if (input && typeof input === 'object' && Object.keys(input).length === 0) {
+    return unverified('MATCH_AND_COMPETITION_METADATA_NOT_COLLECTED', ['matchDate', 'competitionStartDate']);
+  }
   if (!input || !validDate(input.matchDate)) return unverified('INVALID_OR_MISSING_MATCH_DATE', ['matchDate']);
   const edition = registry.current_edition;
   const effective = edition.effective_from;
