@@ -54,6 +54,12 @@ export function validateAnalysisProvenance(input) {
   return Object.freeze({ valid: true, error: null });
 }
 
+function validIsoDate(value) {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function failure(error) {
   return Object.freeze({ valid: false, error });
 }
@@ -103,8 +109,15 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
         (ruleset.selectedBy !== undefined && typeof ruleset.selectedBy !== 'string')) {
       return failure('INVALID_STORED_RULESET_REVIEW');
     }
-    if (ruleset.status === 'UNVERIFIED_RULESET' && (ruleset.edition !== null || ruleset.effectiveFrom !== null)) {
+    if (ruleset.status === 'UNVERIFIED_RULESET' && (ruleset.edition !== null || ruleset.effectiveFrom !== null ||
+        ruleset.selectedBy !== undefined || ruleset.transitionReview !== undefined)) {
       return failure('UNVERIFIED_RULESET_MUST_NOT_CLAIM_EDITION');
+    }
+    if (ruleset.status === 'RULESET_SELECTED_METADATA_ONLY' &&
+        (typeof ruleset.edition !== 'string' || !ruleset.edition.trim() ||
+         !validIsoDate(ruleset.effectiveFrom) ||
+         !['MATCH_DATE_AND_COMPETITION_START_DATE', 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION'].includes(ruleset.selectedBy))) {
+      return failure('INVALID_SELECTED_RULESET_METADATA');
     }
     if (ruleset.transitionReview !== undefined) {
       const transition = ruleset.transitionReview;
