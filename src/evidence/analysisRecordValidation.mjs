@@ -99,11 +99,31 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
         typeof ruleset.sourceStatus !== 'string' ||
         typeof ruleset.reason !== 'string' ||
         !Array.isArray(ruleset.missing) || !ruleset.missing.every(item => typeof item === 'string') ||
-        ruleset.legalAssessmentPermitted !== false) {
+        ruleset.legalAssessmentPermitted !== false ||
+        (ruleset.selectedBy !== undefined && typeof ruleset.selectedBy !== 'string')) {
       return failure('INVALID_STORED_RULESET_REVIEW');
     }
     if (ruleset.status === 'UNVERIFIED_RULESET' && (ruleset.edition !== null || ruleset.effectiveFrom !== null)) {
       return failure('UNVERIFIED_RULESET_MUST_NOT_CLAIM_EDITION');
+    }
+    if (ruleset.transitionReview !== undefined) {
+      const transition = ruleset.transitionReview;
+      if (!transition || typeof transition !== 'object' ||
+          typeof transition.reviewerId !== 'string' || !transition.reviewerId.trim() ||
+          !/^\\d{4}-\\d{2}-\\d{2}$/.test(transition.verifiedAt ?? '') ||
+          typeof transition.evidenceUrl !== 'string') {
+        return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW');
+      }
+      let evidenceUrl;
+      try { evidenceUrl = new URL(transition.evidenceUrl); } catch { return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW'); }
+      if (evidenceUrl.protocol !== 'https:' || !evidenceUrl.hostname || evidenceUrl.username || evidenceUrl.password ||
+          ruleset.selectedBy !== 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION') {
+        return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW');
+      }
+    }
+    if (ruleset.selectedBy === 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION' &&
+        ruleset.transitionReview === undefined) {
+      return failure('IFAB_TRANSITION_REVIEW_PROVENANCE_REQUIRED');
     }
   }
   if (record.decisionStatus !== 'REFEREE_MODEL_NOT_VALIDATED' ||
