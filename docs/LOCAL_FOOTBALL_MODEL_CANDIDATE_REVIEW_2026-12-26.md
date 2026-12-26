@@ -68,3 +68,23 @@ The safest next engineering step is to preserve the current generic detector as 
 ## Scope reminder
 
 This review does not authorize network access from the mobile analysis runtime. It does not authorize sending user clips to Roboflow, SoccerNet, Hugging Face, hosted inference, or any external service. All future model downloads are build-time artifacts only; user media stays on-device.
+
+
+### 6. mobadam/football-player-detection (YOLO26l) — promising classes, blocked pending runtime and licensing clearance
+
+- The Hugging Face model card declares **Apache-2.0** for this repository and describes a YOLO26l detector for football broadcast footage.
+- Its published class map is: 0 Ball, 1 Player, 2 Referee, 3 Goalkeeper.
+- The documented loading path downloads a `.pt` checkpoint and loads it through the Ultralytics Python package. The reviewed model card does not document a ready-to-ship `.tflite`/LiteRT artifact, an Android runtime integration, a benchmark, or validation metrics. The repository page reports approximately 80.7 MB for the repository; this is not a verified installed-model size.
+- Ultralytics' current LiteRT documentation says its YOLO26 export can produce a `.tflite` artifact for mobile. However, the same documentation states that bundling a YOLO26 LiteRT export in a closed-source app requires an Ultralytics Enterprise License unless a separate agreement applies; the AGPL-3.0 route requires the applicable source disclosure. The model-card Apache-2.0 declaration must not be treated as overriding the separate framework/runtime licensing terms.
+- The current NOVA REF Android native implementation uses MediaPipe Tasks ObjectDetector. MediaPipe's ObjectDetector API requires a TFLite model with mandatory metadata and a specific DetectionPostProcess output signature. No evidence reviewed establishes that the candidate's YOLO26 export satisfies this interface. A raw `.pt` file cannot be substituted for the currently installed MediaPipe model asset.
+- Decision: **RESEARCH CANDIDATE ONLY — DO NOT DOWNLOAD INTO THE APP, BUNDLE, EXPORT, OR SHIP YET.** First obtain written confirmation of the model-weight provenance and commercial redistribution rights, resolve Ultralytics framework/export licensing for NOVA REF's distribution model, inspect the exact checkpoint and its hash, then prove a compatible offline LiteRT/ONNX/NCNN path with a reproducible Android decoder and benchmark. Do not send user media to hosted inference or model providers.
+
+Sources:
+- https://huggingface.co/mobadam/football-player-detection
+- https://huggingface.co/mobadam/football-player-detection/tree/main
+- https://docs.ultralytics.com/integrations/litert
+- https://developers.google.com/edge/api/mediapipe/python/mp/tasks/vision/ObjectDetector
+
+## Updated disposition
+
+The mobadam YOLO26l candidate improves the research shortlist for football-specific object classes, but it does **not** change the integration decision: there is still no candidate proven to satisfy all of NOVA REF's requirements for permissive end-to-end licensing, compatible Android packaging, reproducible offline inference, measured device performance, and validated detection accuracy. The current generic COCO detector remains observation-only. Automated referee decisions remain disabled.
