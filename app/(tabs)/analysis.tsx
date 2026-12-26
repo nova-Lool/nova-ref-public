@@ -202,6 +202,8 @@ export default function AnalysisRoomScreen(){
     reason:ruleset.reason,
     missing:[...ruleset.missing],
     legalAssessmentPermitted:false as const,
+    ...(ruleset.selectedBy ? {selectedBy:ruleset.selectedBy} : {}),
+    ...(ruleset.transitionReview ? {transitionReview:{...ruleset.transitionReview}} : {}),
    };
    const saved=await saveLocalAnalysis({
     evidenceId:current.id,
