@@ -90,6 +90,22 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
       return failure('INVALID_STORED_INCIDENT_REVIEW');
     }
   }
+  if (record.rulesetReview !== undefined) {
+    const ruleset = record.rulesetReview;
+    if (!ruleset || typeof ruleset !== 'object' ||
+        !['UNVERIFIED_RULESET', 'RULESET_SELECTED_METADATA_ONLY'].includes(ruleset.status) ||
+        !(ruleset.edition === null || typeof ruleset.edition === 'string') ||
+        !(ruleset.effectiveFrom === null || typeof ruleset.effectiveFrom === 'string') ||
+        typeof ruleset.sourceStatus !== 'string' ||
+        typeof ruleset.reason !== 'string' ||
+        !Array.isArray(ruleset.missing) || !ruleset.missing.every(item => typeof item === 'string') ||
+        ruleset.legalAssessmentPermitted !== false) {
+      return failure('INVALID_STORED_RULESET_REVIEW');
+    }
+    if (ruleset.status === 'UNVERIFIED_RULESET' && (ruleset.edition !== null || ruleset.effectiveFrom !== null)) {
+      return failure('UNVERIFIED_RULESET_MUST_NOT_CLAIM_EDITION');
+    }
+  }
   if (record.decisionStatus !== 'REFEREE_MODEL_NOT_VALIDATED' ||
       record.refereeDecisionIssued !== false ||
       record.modelScope !== 'GENERIC_COCO_OBJECT_DETECTION_ONLY') {
