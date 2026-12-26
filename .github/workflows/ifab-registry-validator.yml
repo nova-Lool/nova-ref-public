@@ -1,0 +1,31 @@
+name: IFAB registry metadata validation
+on:
+  pull_request:
+    paths:
+      - "law_registry/**"
+      - "research/ifab/**"
+      - "tests/research/test_ifab_registry.py"
+      - ".github/workflows/ifab-registry-validator.yml"
+  push:
+    branches:
+      - research/football-dataset-audit-harness
+    paths:
+      - "law_registry/**"
+      - "research/ifab/**"
+      - "tests/research/test_ifab_registry.py"
+      - ".github/workflows/ifab-registry-validator.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-ifab-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate metadata registry
+        run: python research/ifab/validate_ifab_registry.py
+      - name: Run IFAB registry tests
+        run: PYTHONPATH=research/ifab python -m unittest discover -s tests/research -p "test_ifab_registry.py" -v
