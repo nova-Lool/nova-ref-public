@@ -123,7 +123,7 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
       const transition = ruleset.transitionReview;
       if (!transition || typeof transition !== 'object' ||
           typeof transition.reviewerId !== 'string' || !transition.reviewerId.trim() ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(transition.verifiedAt ?? '') ||
+          !validIsoDate(transition.verifiedAt) ||
           typeof transition.evidenceUrl !== 'string') {
         return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW');
       }
