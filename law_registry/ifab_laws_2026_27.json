@@ -7,7 +7,7 @@
     "official_documents_index_url": "https://www.theifab.com/documents/",
     "official_laws_web_index_url": "https://www.theifab.com/laws-of-the-game-documents/?language=all&year=2026/27",
     "official_english_pdf_url": "https://downloads.theifab.com/downloads/laws-of-the-game-202627-double-pages?l=en",
-    "official_arabic_pdf_url": "https://www.theifab.com/documents/",
+    "official_arabic_pdf_url": "https://downloads.theifab.com/downloads/laws-of-the-game-202627-arabic-double-pages",
     "source_domain_allowlist": [
       "theifab.com",
       "www.theifab.com",
@@ -21,7 +21,9 @@
     "content_storage_status": "metadata_only_no_law_text",
     "verification_status": "official_index_and_edition_verified; individual text/hash not locally archived",
     "archived_binary_sha256": null,
-    "archived_at": null
+    "archived_at": null,
+    "official_arabic_pdf_verified_at": "2026-12-27",
+    "arabic_contents_reference_url": "https://downloads.theifab.com/downloads/laws-of-the-game-202627-arabic-double-pages#page=4"
   },
   "historical_policy": {
     "keep_each_edition_immutable": true,
