@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
 import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetectorResult
@@ -28,24 +29,57 @@ class NovaRefVisionModule : Module() {
     AsyncFunction("getModelStatus") {
       val context = appContext.reactContext
         ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE")
-      val available = try {
-        context.assets.open(MODEL_ASSET).use { true }
-      } catch (_: Exception) {
-        false
+      synchronized(detectorLock) {
+        val assetAvailable = try {
+          context.assets.open(MODEL_ASSET).use { true }
+        } catch (_: Exception) {
+          false
+        }
+        if (!assetAvailable) {
+          mapOf(
+            "platform" to "android",
+            "modelId" to MODEL_ID,
+            "modelAvailable" to false,
+            "status" to "MODEL_NOT_INSTALLED",
+            "modelError" to "MODEL_ASSET_MISSING",
+            "modelScope" to "GENERIC_COCO_OBJECT_DETECTION_ONLY",
+            "refereeDecisionModel" to false
+          )
+        } else {
+          try {
+            // Validate the actual MediaPipe runtime, not merely the presence of
+            // a .tflite file. Reuse this initialized instance for frame inference.
+            getOrCreateDetector(context)
+            mapOf(
+              "platform" to "android",
+              "modelId" to MODEL_ID,
+              "modelAvailable" to true,
+              "status" to "MODEL_READY",
+              "modelError" to null,
+              "modelScope" to "GENERIC_COCO_OBJECT_DETECTION_ONLY",
+              "refereeDecisionModel" to false
+            )
+          } catch (error: Exception) {
+            detector?.close()
+            detector = null
+            val detail = "${error.javaClass.simpleName}: ${error.message ?: "no native detail"}"
+              .take(500)
+            mapOf(
+              "platform" to "android",
+              "modelId" to MODEL_ID,
+              "modelAvailable" to false,
+              "status" to "MODEL_INITIALIZATION_FAILED",
+              "modelError" to detail,
+              "modelScope" to "GENERIC_COCO_OBJECT_DETECTION_ONLY",
+              "refereeDecisionModel" to false
+            )
+          }
+        }
       }
-      mapOf(
-        "platform" to "android",
-        "modelId" to MODEL_ID,
-        "modelAvailable" to available,
-        "status" to if (available) "MODEL_AVAILABLE_NOT_INITIALIZED" else "MODEL_NOT_INSTALLED",
-        "modelScope" to "GENERIC_COCO_OBJECT_DETECTION_ONLY",
-        "refereeDecisionModel" to false
-      )
     }
 
-    // AsyncFunction is dispatched away from the JavaScript thread. A single
-    // lock protects the reusable detector because MediaPipe detector instances
-    // are not shared concurrently between frame calls.
+    // AsyncFunction runs away from the JavaScript thread. A single lock protects
+    // the reusable detector because MediaPipe instances are not concurrent-safe.
     AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String ->
       synchronized(detectorLock) {
         val context = appContext.reactContext
@@ -63,8 +97,9 @@ class NovaRefVisionModule : Module() {
         val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
           ?: throw IllegalArgumentException("FRAME_DECODE_FAILED")
         val startedAt = SystemClock.elapsedRealtime()
-        val mpImage = BitmapImageBuilder(bitmap).build()
+        var mpImage: MPImage? = null
         try {
+          mpImage = BitmapImageBuilder(bitmap).build()
           val result: ObjectDetectorResult = activeDetector.detect(mpImage)
           val elapsed = SystemClock.elapsedRealtime() - startedAt
           val detections = result.detections().mapNotNull { detection ->
@@ -99,13 +134,12 @@ class NovaRefVisionModule : Module() {
             "detections" to detections
           )
         } finally {
-          mpImage.close()
+          mpImage?.close()
           bitmap.recycle()
         }
       }
     }
 
-    // Expo Modules lifecycle hook: release MediaPipe resources when this module is deallocated.
     OnDestroy {
       synchronized(detectorLock) {
         detector?.close()
@@ -157,5 +191,4 @@ class NovaRefVisionModule : Module() {
       .digest(bytes)
       .joinToString("") { "%02x".format(it.toInt() and 0xff) }
   }
-
 }
