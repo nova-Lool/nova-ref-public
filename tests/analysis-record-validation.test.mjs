@@ -177,3 +177,48 @@ test('rejects unknown incident types and readiness statuses in saved snapshots',
   };
   assert.equal(validateStoredAnalysisRecord(record, 'analysis-123-abc.json').error, 'INVALID_STORED_INCIDENT_REVIEW');
 });
+
+test('accepts explicit fail-closed IFAB ruleset metadata without enabling legal assessment', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.rulesetReview = {
+    status: 'UNVERIFIED_RULESET',
+    edition: null,
+    effectiveFrom: null,
+    sourceStatus: 'UNVERIFIED',
+    reason: 'INVALID_OR_MISSING_MATCH_DATE',
+    missing: ['matchDate'],
+    legalAssessmentPermitted: false,
+  };
+  assert.deepEqual(validateStoredAnalysisRecord(record, 'analysis-123-abc.json'), { valid: true, error: null });
+});
+
+test('rejects a ruleset record that claims an edition while unverified', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.rulesetReview = {
+    status: 'UNVERIFIED_RULESET',
+    edition: '2026/27',
+    effectiveFrom: '2026-07-01',
+    sourceStatus: 'UNVERIFIED',
+    reason: 'MISSING_COMPETITION_DATA',
+    missing: ['competitionStartDate'],
+    legalAssessmentPermitted: false,
+  };
+  assert.equal(validateStoredAnalysisRecord(record, 'analysis-123-abc.json').error, 'UNVERIFIED_RULESET_MUST_NOT_CLAIM_EDITION');
+});
+
+test('rejects IFAB metadata that attempts to permit automated legal assessment', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.rulesetReview = {
+    status: 'RULESET_SELECTED_METADATA_ONLY',
+    edition: '2026/27',
+    effectiveFrom: '2026-07-01',
+    sourceStatus: 'official_index_and_edition_verified',
+    reason: 'MATCH_DATE_AND_DOCUMENTED_COMPETITION_TRANSITION',
+    missing: [],
+    legalAssessmentPermitted: true,
+  };
+  assert.equal(validateStoredAnalysisRecord(record, 'analysis-123-abc.json').error, 'INVALID_STORED_RULESET_REVIEW');
+});
