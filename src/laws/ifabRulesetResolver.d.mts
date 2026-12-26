@@ -7,6 +7,7 @@ export type IfabRulesetResolution = {
   missing: readonly string[];
   legalAssessmentPermitted: false;
   selectedBy?: string;
+  transitionReview?: Readonly<{reviewerId:string;verifiedAt:string;evidenceUrl:string}>;
   sourceUrls?: Readonly<{english:string;arabic:string;index:string}>;
   warning?: string;
 };
@@ -16,6 +17,8 @@ export function resolveIfabRuleset(input: {
   competitionEndDate?: string;
   transitionDecision?: 'ADOPTED_2026_27'|'DELAYED_UNTIL_COMPETITION_END';
   transitionEvidenceUrl?: string;
+  transitionVerifiedBy?: string;
+  transitionVerifiedAt?: string;
 }): IfabRulesetResolution;
 export function validateIfabCitation(input: Record<string, unknown>): {
   valid: boolean;
