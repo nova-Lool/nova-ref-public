@@ -22,6 +22,33 @@ export type LocalVideoProbe = {
   analysisScope: 'METADATA_PREFLIGHT_ONLY';
 };
 
+export type LocalDecodedVideoFrame = {
+  sequence: number;
+  timestampUs: number;
+  timestampMs: number;
+  requestedTimestampMs: number;
+  frameFileName: string;
+  uri: string;
+  sha256: string;
+  width: number;
+  height: number;
+  rotationDegrees: number;
+};
+
+export type LocalVideoDecodeBatch = {
+  status: 'DECODED';
+  timestampSource: 'MEDIACODEC_BUFFER_INFO_PRESENTATION_TIME_US';
+  analysisScope: 'LOCAL_FRAME_EXTRACTION_ONLY';
+  jobId: string;
+  sourceUriScheme: 'file' | 'content';
+  rotationDegrees: number;
+  decodedFrameCount: number;
+  endOfStream: boolean;
+  nextTargetUs: number;
+  elapsedMs: number;
+  frames: LocalDecodedVideoFrame[];
+};
+
 export type LocalObjectDetection = {
   label: string;
   score: number;
@@ -47,7 +74,7 @@ export type LocalFrameDetectionResult = {
 
 type NativeVisionModule = {
   getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
-  probeVideo(uri: string): Promise<LocalVideoProbe>;
+  probeVideo(uri: string): Promise<LocalVideoProbe>;\n  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
 };
 
@@ -113,7 +140,59 @@ export async function probeLocalVideo(uri: string): Promise<LocalVideoProbe> {
   return result;
 }
 
-export async function detectLocalFrame(
+
+/**
+ * Decode a bounded batch of frames locally using Android MediaExtractor/MediaCodec.
+ * Timestamps are decoder presentation timestamps (PTS), never requested-time guesses.
+ * Output files remain in the app-private files directory.
+ */
+export async function decodeLocalVideoFrames(
+  uri: string,
+  jobId: string,
+  startAfterMs = 0,
+  intervalMs = 500,
+  maxFrames = 120,
+  startSequence = 1,
+): Promise<LocalVideoDecodeBatch> {
+  if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
+  if (!uri.startsWith('file://') && !uri.startsWith('content://')) throw new Error('UNSUPPORTED_VIDEO_URI');
+  if (!/^job-case-[a-z0-9-]+$/.test(jobId)) throw new Error('INVALID_LOCAL_ANALYSIS_JOB_ID');
+  if (!Number.isFinite(startAfterMs) || startAfterMs < 0) throw new Error('INVALID_RESUME_TIMESTAMP');
+  if (!Number.isInteger(intervalMs) || intervalMs < 100 || intervalMs > 60_000) throw new Error('INVALID_FRAME_INTERVAL');
+  if (!Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 500) throw new Error('INVALID_FRAME_LIMIT');
+  if (!Number.isInteger(startSequence) || startSequence < 1 || startSequence + maxFrames - 1 > 500) {
+    throw new Error('INVALID_FRAME_SEQUENCE');
+  }
+  const result = await nativeVision().decodeVideoFrames(uri, jobId, startAfterMs, intervalMs, maxFrames, startSequence);
+  if (
+    result.status !== 'DECODED' ||
+    result.jobId !== jobId ||
+    result.timestampSource !== 'MEDIACODEC_BUFFER_INFO_PRESENTATION_TIME_US' ||
+    result.analysisScope !== 'LOCAL_FRAME_EXTRACTION_ONLY' ||
+    result.decodedFrameCount !== result.frames.length ||
+    result.frames.length > maxFrames ||
+    typeof result.endOfStream !== 'boolean'
+  ) throw new Error('VIDEO_DECODE_RESULT_INVALID');
+  let previousSequence = startSequence - 1;
+  let previousTimestampUs = -1;
+  for (const frame of result.frames) {
+    if (
+      frame.sequence !== previousSequence + 1 ||
+      !Number.isInteger(frame.timestampUs) ||
+      frame.timestampUs < 0 ||
+      frame.timestampUs < previousTimestampUs ||
+      !Number.isFinite(frame.timestampMs) ||
+      Math.abs(frame.timestampMs - frame.timestampUs / 1000) > 0.001 ||
+      !/^frame-[a-zA-Z0-9_-]+\\.jpg$/.test(frame.frameFileName) ||
+      !/^[a-fA-F0-9]{64}$/.test(frame.sha256) ||
+      (!frame.uri.startsWith('file://') && !frame.uri.startsWith('content://'))
+    ) throw new Error('VIDEO_DECODE_FRAME_INVALID');
+    previousSequence = frame.sequence;
+    previousTimestampUs = frame.timestampUs;
+  }
+  return result;
+}
+\nexport async function detectLocalFrame(
   uri: string,
   timestampSeconds: number,
   timestampBasis: 'actual' | 'requested',
