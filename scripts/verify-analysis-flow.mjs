@@ -60,10 +60,10 @@ assert.ok(localRoom.includes('if(visionBusy)return'), 'Evidence selection must b
 assert.ok(localRoom.includes('cancelRequestedRef'), 'Local analysis must expose a safe cancellation signal.');
 assert.ok(localRoom.includes('ANALYSIS_CANCELLED_BY_USER'), 'Cancellation must be checked between local inference operations.');
 assert.ok(localRoom.includes('لم يتم حفظ نتيجة جزئية على أنها مكتملة'), 'Cancelled analysis must not be represented as a completed saved result.');
-assert.ok(localRoom.includes("type PipelinePhase='idle'|'verifying'|'detecting'|'tracking'|'saving'"), 'Analysis progress must expose explicit pipeline phases.');
+assert.ok(localRoom.includes("type PipelinePhase='idle'|'verifying'|'decoding'|'detecting'|'tracking'|'saving'"), 'Analysis progress must expose explicit pipeline phases.');
 assert.ok(localRoom.includes("setPipelinePhase('saving')"), 'The UI must distinguish the final local save phase.');
 assert.ok(localRoom.includes("pipelinePhase!=='saving'"), 'Cancellation must be disabled while a record is being committed.');
-assert.ok(localRoom.includes('المرحلة 1/4') && localRoom.includes('المرحلة 4/4'), 'Users must see which analysis phase is running.');
+assert.ok(localRoom.includes('المرحلة 1/5') && localRoom.includes('المرحلة 5/5'), 'Users must see which analysis phase is running.');
 assert.ok(localRoom.includes('التحقق من سلامته يظهر في المرحلة التالية'), 'Metadata presence must not be mislabeled as verified integrity.');
 
 
@@ -114,6 +114,7 @@ assert.ok(!/(from\s+['"]@\/lib\/supabase|supabase\.(from|functions)|functions\.i
 const tabs = fs.readFileSync('app/(tabs)/_layout.tsx', 'utf8');
 assert.ok(tabs.includes("{ name: 'analysis'") || tabs.includes('name="analysis"'), 'Analysis tab must be registered in the tab route list.');
 
+assert.ok(nativeVision.includes('AsyncFunction("decodeVideoFrames")'), 'Android must expose local MediaCodec frame decoding.');
 assert.ok(nativeVision.includes('AsyncFunction("probeVideo")'), 'Android must expose a local video metadata probe before frame decoding.');
 assert.ok(nativeVision.includes('UNSUPPORTED_VIDEO_URI'), 'Native video probing must reject non-local URI schemes.');
 assert.ok(nativeVision.includes('METADATA_KEY_DURATION') && nativeVision.includes('METADATA_KEY_VIDEO_WIDTH') && nativeVision.includes('METADATA_KEY_VIDEO_HEIGHT'), 'Native probe must read duration and dimensions from Android media metadata.');
@@ -164,3 +165,5 @@ assert.ok(decodedPipelineUi.includes("pipelinePhase==='decoding'"), 'Analysis Ro
 assert.ok(decodedPipelineUi.includes('LOCAL_VIDEO_DECODE_INCOMPLETE'), 'Partial decode batches must not be accepted as a complete scan.');
 assert.ok(resolvedFramesApi.includes('resolveLocalDecodedFrames'), 'Previously decoded frames must be resolved through a verified local API.');
 assert.ok(persistedFrameResolver.includes('fun resolve(') && persistedFrameResolver.includes('sha256(bytes)'), 'Persisted decoded frames must be re-read and hash-verified before reuse.');
+
+assert.ok(nativeVision.includes('rotationDegrees: Int') && nativeVision.includes('Matrix().apply'), 'Frame inference must honor video display rotation.');
