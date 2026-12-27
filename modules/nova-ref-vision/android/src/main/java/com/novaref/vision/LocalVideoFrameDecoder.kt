@@ -109,7 +109,7 @@ internal object LocalVideoFrameDecoder {
           outputIndex >= 0 -> {
             val isEos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             val ptsUs = info.presentationTimeUs
-            val shouldCapture = info.size > 0 && ptsUs >= nextTargetUs && frames.size < maxFrames
+            val shouldCapture = !isEos && ptsUs >= nextTargetUs && frames.size < maxFrames
             if (shouldCapture) {
               codec.releaseOutputBuffer(outputIndex, true)
               val image = awaitImage(reader, 2_000L)
