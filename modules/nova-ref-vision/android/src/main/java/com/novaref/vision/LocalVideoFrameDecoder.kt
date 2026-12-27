@@ -26,7 +26,8 @@ internal object LocalVideoFrameDecoder {
     jobId: String,
     startAfterMs: Long,
     intervalMs: Long,
-    maxFrames: Int
+    maxFrames: Int,
+    startSequence: Int
   ): Map<String, Any> {
     val uri = Uri.parse(videoUri)
     require(uri.scheme == "file" || uri.scheme == "content") { "UNSUPPORTED_VIDEO_URI" }
@@ -34,6 +35,7 @@ internal object LocalVideoFrameDecoder {
     require(startAfterMs >= 0) { "INVALID_RESUME_TIMESTAMP" }
     require(intervalMs in 100L..60_000L) { "INVALID_FRAME_INTERVAL" }
     require(maxFrames in 1..500) { "INVALID_FRAME_LIMIT" }
+    require(startSequence in 1..500 && startSequence + maxFrames - 1 <= 500) { "INVALID_FRAME_SEQUENCE" }
 
     val root = File(context.filesDir, "nova-ref-decoded-frames").canonicalFile
     if (!root.exists() && !root.mkdirs()) throw IllegalStateException("FRAME_DIRECTORY_CREATE_FAILED")
@@ -114,7 +116,7 @@ internal object LocalVideoFrameDecoder {
               try {
                 val jpeg = imageToJpeg(image)
                 if (jpeg.size > MAX_FRAME_BYTES) throw IllegalArgumentException("DECODED_FRAME_TOO_LARGE")
-                val sequence = frames.size + 1
+                val sequence = startSequence + frames.size
                 val name = "frame-" + sequence.toString().padStart(6, '0') + ".jpg"
                 val file = File(outputDir, name)
                 FileOutputStream(file).use { it.write(jpeg) }
@@ -156,6 +158,7 @@ internal object LocalVideoFrameDecoder {
         "sourceUriScheme" to uri.scheme!!,
         "rotationDegrees" to rotationDegrees,
         "decodedFrameCount" to frames.size,
+        "endOfStream" to outputDone,
         "nextTargetUs" to nextTargetUs,
         "elapsedMs" to (SystemClock.elapsedRealtime() - startedAt),
         "frames" to frames
