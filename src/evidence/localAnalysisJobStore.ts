@@ -4,6 +4,26 @@ const ROOT_NAME = 'nova-ref-analysis-jobs';
 const SCHEMA_VERSION = 1 as const;
 const MAX_CHECKPOINTS = 500;
 
+let writeQueue: Promise<void> = Promise.resolve();
+
+function withWriteLock<T>(operation: () => Promise<T>): Promise<T> {
+  const result = writeQueue.then(operation, operation);
+  writeQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+const ALLOWED_TRANSITIONS: Record<LocalAnalysisJobState, LocalAnalysisJobState[]> = {
+  QUEUED: ['VALIDATING', 'FAILED', 'CANCELLED'],
+  VALIDATING: ['DECODING', 'PAUSED', 'FAILED', 'CANCELLED'],
+  DECODING: ['SCANNING', 'PAUSED', 'FAILED', 'CANCELLED'],
+  SCANNING: ['SCANNING', 'PAUSED', 'COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'],
+  PAUSED: ['VALIDATING', 'DECODING', 'SCANNING', 'FAILED', 'CANCELLED'],
+  COMPLETED: [],
+  INSUFFICIENT_EVIDENCE: [],
+  FAILED: [],
+  CANCELLED: [],
+};
+
 export type LocalAnalysisJobState =
   | 'QUEUED'
   | 'VALIDATING'
@@ -117,12 +137,13 @@ export async function createLocalAnalysisJob(input: {
   if (!/^[a-fA-F0-9]{64}$/.test(input.sourceVideoSha256)) throw new Error('INVALID_SOURCE_VIDEO_HASH');
   if (!Number.isFinite(input.durationMs) || input.durationMs <= 0) throw new Error('INVALID_VIDEO_DURATION');
 
-  const id = `job-${input.evidenceId}`;
-  const existing = await getLocalAnalysisJob(id);
-  if (existing && !['FAILED', 'CANCELLED'].includes(existing.state)) return existing;
+  return withWriteLock(async () => {
+    const id = `job-${input.evidenceId}`;
+    const existing = await getLocalAnalysisJob(id);
+    if (existing && !['FAILED', 'CANCELLED'].includes(existing.state)) return existing;
 
-  const now = new Date().toISOString();
-  return writeJob({
+    const now = new Date().toISOString();
+    return writeJob({
     schemaVersion: SCHEMA_VERSION,
     id,
     evidenceId: input.evidenceId,
@@ -135,6 +156,7 @@ export async function createLocalAnalysisJob(input: {
     coverage: { requestedThroughMs: 0, totalDurationMs: input.durationMs, completedFrames: 0 },
     checkpoints: [],
     failureCode: null,
+    });
   });
 }
 
@@ -173,12 +195,15 @@ export async function updateLocalAnalysisJob(
     failureCode?: string | null;
   },
 ): Promise<LocalAnalysisJob> {
+  return withWriteLock(async () => {
   const current = await getLocalAnalysisJob(id);
   if (!current) throw new Error('LOCAL_JOB_NOT_FOUND');
   if (current.revision !== expectedRevision) throw new Error('LOCAL_JOB_REVISION_CONFLICT');
   if (['COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(current.state)) {
     throw new Error('LOCAL_JOB_TERMINAL_STATE');
   }
+  const nextState = update.state ?? (update.checkpoint ? 'SCANNING' : current.state);
+  if (!ALLOWED_TRANSITIONS[current.state].includes(nextState)) throw new Error('LOCAL_JOB_INVALID_STATE_TRANSITION');
 
   const checkpoint = update.checkpoint;
   if (checkpoint && (
@@ -203,4 +228,5 @@ export async function updateLocalAnalysisJob(
     failureCode: update.failureCode === undefined ? current.failureCode : update.failureCode,
   };
   return writeJob(next);
+  });
 }
