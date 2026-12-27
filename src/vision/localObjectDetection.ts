@@ -83,7 +83,8 @@ export type LocalFrameDetectionResult = {
 type NativeVisionModule = {
   getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
   probeVideo(uri: string): Promise<LocalVideoProbe>;
-  resolveDecodedFrames(jobId: string, frameFileNames: string[]): Promise<LocalResolvedFrameFile[]>;\n  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
+  resolveDecodedFrames(jobId: string, frameFileNames: string[]): Promise<LocalResolvedFrameFile[]>;
+  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
 };
 
@@ -228,7 +229,8 @@ export async function resolveLocalDecodedFrames(
   }
   return files;
 }
-\nexport async function detectLocalFrame(
+
+export async function detectLocalFrame(
   uri: string,
   timestampSeconds: number,
   timestampBasis: 'actual' | 'requested',
