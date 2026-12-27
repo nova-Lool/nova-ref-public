@@ -11,13 +11,12 @@ export function scanCandidateWindows(frames, options = {}) {
   const personProximity = options.personProximity ?? 0.055;
   const ballNearPerson = options.ballNearPerson ?? 0.075;
   const minScore = options.minScore ?? 0.35;
-  const maxTimeGapSeconds = options.maxTimeGapSeconds ?? 1.5;
 
   if (!Array.isArray(frames)) throw new TypeError('FRAMES_MUST_BE_ARRAY');
-  if (![personProximity, ballNearPerson, minScore, maxTimeGapSeconds].every(Number.isFinite) ||
+  if (![personProximity, ballNearPerson, minScore].every(Number.isFinite) ||
       personProximity < 0 || personProximity > 1 ||
       ballNearPerson < 0 || ballNearPerson > 1 ||
-      minScore < 0 || minScore > 1 || maxTimeGapSeconds <= 0) {
+      minScore < 0 || minScore > 1) {
     throw new Error('INVALID_CANDIDATE_SCAN_OPTIONS');
   }
 
