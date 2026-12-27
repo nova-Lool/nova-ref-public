@@ -28,9 +28,11 @@ Each case must contain:
 
 Do not treat a public action-spotting or tracking dataset as a referee-decision gold standard. Such datasets can support detection/tracking tests only unless they provide validated referee labels and usage rights.
 
-## 3. Independent referee review protocol
+## 3. Offline benchmark creation only — never an in-app human workflow
 
-For each candidate incident:
+**Absolute product requirement:** the shipped NOVA REF app must not ask a human to classify an incident, select frames, draw lines, identify players, enter a Law, judge contact, approve/reject an interpretation, adjudicate disagreement, or edit a referee decision. After the user's ordinary video upload and normal app operation, every analysis stage runs automatically on-device. The app must not wait for a human referee review or use a human decision as an input to the incident result.
+
+The following expert-review procedure is permitted only outside the product, during research and benchmark preparation, to establish independent reference labels against which a model can be tested. It is not part of the user's workflow and must never be invoked for a live uploaded case:
 1. At least three qualified reviewers assess it independently, blinded to model output and to each other's decisions.
 2. Each reviewer records the original decision if known, factual observations, incident category, technical decision, disciplinary decision where relevant, confidence, evidence timestamps, viewing speed/angle and applicable Law.
 3. Reviewers first view normal speed with context. Slow motion is used for factual matters such as position or contact; normal speed remains essential for assessing intensity and some handball considerations, consistent with the IFAB VAR protocol.
@@ -109,15 +111,21 @@ When implemented, the on-device test runner should:
 3. Run decoder, detector, tracker and incident modules as separate stages.
 4. Record exact software/model/law versions and deterministic seeds where applicable.
 5. Compare predictions with the sealed local labels only in the evaluation build.
-6. Generate a local report with per-category metrics, uncertainty, failure examples, reviewer agreement and abstention coverage.
+6. Generate a local engineering report with per-category metrics, uncertainty, failure examples, benchmark agreement and abstention coverage. This is an automated test report, not a human review queue.
 7. Block promotion when a gate fails; retain raw failures for audit.
 8. Never upload videos, frames, labels, predictions or derived features.
 
-## 9. Current NOVA REF capability boundary
+## 9. Product interaction boundary
+
+The only required user input for an incident-analysis run is selecting/uploading the video and ordinary app actions (such as starting, cancelling or viewing the run). Do not add in-app referee panels, manual incident forms, human approval gates, expert chat, manual evidence marking or user-entered verdicts. If a model cannot support a defensible conclusion, the app automatically returns the appropriate inconclusive / insufficient-evidence status with the reason; it does not ask a person to decide.
+
+Offline benchmark reviewers are a research and quality-assurance mechanism only. Their labels are sealed test references and are never injected into the live analysis of a user's video.
+
+## 10. Current NOVA REF capability boundary
 
 The current generic EfficientDet-Lite0 / COCO path can detect generic people and sports-ball objects. It is not a validated football referee model and cannot substantiate an offside, foul, handball, penalty, goal, DOGSO or card decision. This protocol defines the evidence required before any such category can be enabled; it does not claim those capabilities are already implemented.
 
-## 10. Research basis
+## 11. Research basis
 
 - IFAB, Video Assistant Referee (VAR) protocol: https://www.theifab.com/laws/latest/video-assistant-referee-var-protocol/
 - IFAB, 2025/26 VAR protocol (edition-specific historical reference): https://www.theifab.com/laws/2025-26/video-assistant-referee-var-protocol/
