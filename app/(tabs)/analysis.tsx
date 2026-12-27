@@ -139,10 +139,24 @@ export default function AnalysisRoomScreen(){
    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
    if(!status.modelAvailable)throw new Error('LOCAL_MODEL_UNAVAILABLE: نموذج الرصد المحلي غير متاح في هذه النسخة.');
    activePhase='decoding';setPipelinePhase('decoding');
-   const decoded=await decodeNextLocalEvidenceBatch(current.id);
-   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
-   if(!decoded.endOfStream)throw new Error('LOCAL_VIDEO_DECODE_INCOMPLETE: لم يكتمل فك الإطارات بعد؛ لم يتم اعتماد نتيجة جزئية.');
-   const analysisFrames:SavedEvidenceFrame[]=decoded.frames.map(frame=>({
+   // Decode in bounded resumable batches. Each native invocation releases its
+   // codec/surface resources; checkpoints let the next batch continue by actual PTS.
+   const decodedFrames: Awaited<ReturnType<typeof decodeNextLocalEvidenceBatch>>['frames']=[];
+   let decodedEndOfStream=false;
+   let decodedRotationDegrees=0;
+   let decodeBatchCount=0;
+   while(!decodedEndOfStream && decodedFrames.length<500 && decodeBatchCount<5){
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+    const batch=await decodeNextLocalEvidenceBatch(current.id,{maxFrames:100});
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+    decodeBatchCount+=1;
+    decodedRotationDegrees=batch.rotationDegrees;
+    decodedFrames.push(...batch.frames);
+    decodedEndOfStream=batch.endOfStream;
+    setVisionTotalFrames(decodedFrames.length);
+   }
+   if(!decodedEndOfStream)throw new Error('LOCAL_VIDEO_DECODE_INCOMPLETE: لم يكتمل فك الإطارات ضمن الحد الآمن البالغ 500 إطار؛ لم يتم اعتماد نتيجة جزئية.');
+   const analysisFrames:SavedEvidenceFrame[]=decodedFrames.map(frame=>({
     index:frame.sequence,
     timestampSeconds:frame.timestampMs/1000,
     timestampBasis:'actual',
@@ -159,7 +173,7 @@ export default function AnalysisRoomScreen(){
    for(let index=0;index<analysisFrames.length;index+=1){
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
     const frame=analysisFrames[index];
-    const result=await detectLocalFrame(frame.uri,frame.timestampSeconds,frame.timestampBasis,frame.sha256,decoded.rotationDegrees);
+    const result=await detectLocalFrame(frame.uri,frame.timestampSeconds,frame.timestampBasis,frame.sha256,decodedRotationDegrees);
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
     completed.push({frame,result});
     setVisionResults([...completed]);
