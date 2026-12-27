@@ -157,7 +157,7 @@ export default function AnalysisRoomScreen(){
    for(let index=0;index<analysisFrames.length;index+=1){
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
     const frame=analysisFrames[index];
-    const result=await detectLocalFrame(frame.uri,frame.timestampSeconds,frame.timestampBasis,frame.sha256);
+    const result=await detectLocalFrame(frame.uri,frame.timestampSeconds,frame.timestampBasis,frame.sha256,decoded.rotationDegrees);
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
     completed.push({frame,result});
     setVisionResults([...completed]);
