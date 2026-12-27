@@ -225,7 +225,9 @@ class NovaRefVisionModule : Module() {
   private fun readFrameBytes(context: android.content.Context, imageUri: String): ByteArray {
     val uri = Uri.parse(imageUri)
     val stream: InputStream = when (uri.scheme) {
-      "content", "file" -> context.contentResolver.openInputStream(uri)
+      "content" -> context.contentResolver.openInputStream(uri)
+        ?: throw IllegalArgumentException("FRAME_UNREADABLE")
+      "file" -> context.contentResolver.openInputStream(uri)
         ?: throw IllegalArgumentException("FRAME_UNREADABLE")
       else -> throw IllegalArgumentException("UNSUPPORTED_FRAME_URI")
     }
