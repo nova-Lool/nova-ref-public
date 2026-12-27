@@ -47,8 +47,6 @@ class NovaRefVisionModule : Module() {
           )
         } else {
           try {
-            // Validate the actual MediaPipe runtime, not merely the presence of
-            // a .tflite file. Reuse this initialized instance for frame inference.
             getOrCreateDetector(context)
             mapOf(
               "platform" to "android",
@@ -62,8 +60,7 @@ class NovaRefVisionModule : Module() {
           } catch (error: Exception) {
             detector?.close()
             detector = null
-            val detail = "${error.javaClass.simpleName}: ${error.message ?: "no native detail"}"
-              .take(500)
+            val detail = "${error.javaClass.simpleName}: ${error.message ?: "no native detail"}".take(500)
             mapOf(
               "platform" to "android",
               "modelId" to MODEL_ID,
@@ -78,7 +75,6 @@ class NovaRefVisionModule : Module() {
       }
     }
 
-    // Probe only app-local video URIs. This is metadata preflight, not incident analysis.
     AsyncFunction("probeVideo") { videoUri: String ->
       val uri = Uri.parse(videoUri)
       if (uri.scheme != "file" && uri.scheme != "content") {
@@ -89,20 +85,14 @@ class NovaRefVisionModule : Module() {
       val retriever = android.media.MediaMetadataRetriever()
       try {
         retriever.setDataSource(context, uri)
-        val durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
-          ?.toLongOrNull()
-        val width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
-          ?.toIntOrNull()
-        val height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
-          ?.toIntOrNull()
-        val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
-          ?.toIntOrNull() ?: 0
+        val durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+        val width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+        val height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+        val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
         val frameRate = if (android.os.Build.VERSION.SDK_INT >= 23) {
-          retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
-            ?.toFloatOrNull()
+          retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toFloatOrNull()
         } else null
-        if (durationMs == null || durationMs <= 0L || width == null || width <= 0 ||
-          height == null || height <= 0) {
+        if (durationMs == null || durationMs <= 0L || width == null || width <= 0 || height == null || height <= 0) {
           throw IllegalArgumentException("VIDEO_METADATA_INCOMPLETE")
         }
         mapOf(
@@ -124,8 +114,19 @@ class NovaRefVisionModule : Module() {
       }
     }
 
-    // AsyncFunction runs away from the JavaScript thread. A single lock protects
-    // the reusable detector because MediaPipe instances are not concurrent-safe.
+    // Decode selected frames with MediaExtractor/MediaCodec presentation timestamps.
+    // This produces local evidence frames only; it never performs referee decisions.
+    AsyncFunction("decodeVideoFrames") {
+      videoUri: String,
+      jobId: String,
+      startAfterMs: Long,
+      intervalMs: Long,
+      maxFrames: Int ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE")
+      LocalVideoFrameDecoder.decode(context, videoUri, jobId, startAfterMs, intervalMs, maxFrames)
+    }
+
     AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String ->
       synchronized(detectorLock) {
         val context = appContext.reactContext
@@ -196,9 +197,7 @@ class NovaRefVisionModule : Module() {
 
   private fun getOrCreateDetector(context: android.content.Context): ObjectDetector {
     detector?.let { return it }
-    val baseOptions = BaseOptions.builder()
-      .setModelAssetPath(MODEL_ASSET)
-      .build()
+    val baseOptions = BaseOptions.builder().setModelAssetPath(MODEL_ASSET).build()
     val options = ObjectDetector.ObjectDetectorOptions.builder()
       .setBaseOptions(baseOptions)
       .setScoreThreshold(0.35f)
@@ -210,9 +209,7 @@ class NovaRefVisionModule : Module() {
   private fun readFrameBytes(context: android.content.Context, imageUri: String): ByteArray {
     val uri = Uri.parse(imageUri)
     val stream: InputStream = when (uri.scheme) {
-      "content" -> context.contentResolver.openInputStream(uri)
-        ?: throw IllegalArgumentException("FRAME_UNREADABLE")
-      "file" -> context.contentResolver.openInputStream(uri)
+      "content", "file" -> context.contentResolver.openInputStream(uri)
         ?: throw IllegalArgumentException("FRAME_UNREADABLE")
       else -> throw IllegalArgumentException("UNSUPPORTED_FRAME_URI")
     }
@@ -232,9 +229,6 @@ class NovaRefVisionModule : Module() {
     }
   }
 
-  private fun sha256(bytes: ByteArray): String {
-    return MessageDigest.getInstance("SHA-256")
-      .digest(bytes)
-      .joinToString("") { "%02x".format(it.toInt() and 0xff) }
-  }
+  private fun sha256(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
