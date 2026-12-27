@@ -49,8 +49,7 @@ internal object LocalVideoFrameDecoder {
     val frames = mutableListOf<Map<String, Any>>()
     var videoTrack = -1
     var rotationDegrees = 0
-    var decodedSamples = 0L
-    var nextTargetUs = startAfterMs * 1000L + intervalMs * 1000L
+    var nextTargetUs = if (startAfterMs == 0L && startSequence == 1) 0L else startAfterMs * 1000L + intervalMs * 1000L
     val startedAt = SystemClock.elapsedRealtime()
 
     try {
@@ -109,7 +108,7 @@ internal object LocalVideoFrameDecoder {
           outputIndex >= 0 -> {
             val isEos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             val ptsUs = info.presentationTimeUs
-            val shouldCapture = info.size > 0 && ptsUs >= nextTargetUs && frames.size < maxFrames
+            val shouldCapture = ptsUs >= nextTargetUs && frames.size < maxFrames
             if (shouldCapture) {
               codec.releaseOutputBuffer(outputIndex, true)
               val image = awaitImage(reader, 2_000L)
@@ -225,7 +224,7 @@ internal object LocalVideoFrameDecoder {
 
   private fun samplePlane(plane: Image.Plane, column: Int, row: Int): Byte {
     val buffer = plane.buffer
-    val index = row * plane.rowStride + column * plane.pixelStride
+    val index = buffer.position() + row * plane.rowStride + column * plane.pixelStride
     return buffer.get(index)
   }
 
