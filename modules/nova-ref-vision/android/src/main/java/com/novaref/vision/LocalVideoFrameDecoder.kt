@@ -19,6 +19,7 @@ import java.security.MessageDigest
 internal object LocalVideoFrameDecoder {
   private const val MAX_FRAME_PIXELS = 16_000_000L
   private const val MAX_FRAME_BYTES = 16 * 1024 * 1024
+  private const val MAX_FRAMES = 500
 
   fun decode(
     context: Context,
@@ -34,8 +35,8 @@ internal object LocalVideoFrameDecoder {
     require(jobId.matches(Regex("job-case-[a-z0-9-]+"))) { "INVALID_LOCAL_ANALYSIS_JOB_ID" }
     require(startAfterMs >= 0) { "INVALID_RESUME_TIMESTAMP" }
     require(intervalMs in 100L..60_000L) { "INVALID_FRAME_INTERVAL" }
-    require(maxFrames in 1..500) { "INVALID_FRAME_LIMIT" }
-    require(startSequence in 1..500 && startSequence + maxFrames - 1 <= 500) { "INVALID_FRAME_SEQUENCE" }
+    require(maxFrames in 1..MAX_FRAMES) { "INVALID_FRAME_LIMIT" }
+    require(startSequence in 1..MAX_FRAMES && startSequence + maxFrames - 1 <= MAX_FRAMES) { "INVALID_FRAME_SEQUENCE" }
 
     val root = File(context.filesDir, "nova-ref-decoded-frames").canonicalFile
     if (!root.exists() && !root.mkdirs()) throw IllegalStateException("FRAME_DIRECTORY_CREATE_FAILED")

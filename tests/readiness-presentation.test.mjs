@@ -27,10 +27,10 @@ test('all gate statuses have safe Arabic explanations and never permit verdicts'
   }
 });
 
-test('review-ready is explicitly human review only, never a referee decision', () => {
+test('review-ready describes technical evidence readiness only and never a referee decision', () => {
   const view = describeDecisionReadiness({ status: 'REVIEW_READY' });
-  assert.match(view.labelAr, /بشرية فقط/);
-  assert.match(view.explanationAr, /ليس قرارًا تحكيميًا/);
+  assert.match(view.labelAr, /الفحوص التقنية/);
+  assert.match(view.explanationAr, /قرارًا تحكيميًا آليًا/);
   assert.equal(view.verdictPermitted, false);
 });
 

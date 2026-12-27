@@ -17,7 +17,7 @@ function completeInput(incidentType) {
     specializedModelValidated: false,
     modelMatchesIncidentType: false,
     modelCalibrationPassed: false,
-    humanReviewAvailable: true,
+    humanReviewAvailable: false,
     ...(incidentType === 'OFFSIDE' ? {
       offside: {
         cameraCalibrationVerified: true,
@@ -44,7 +44,7 @@ for (const scenario of fixtures.scenarios) {
     const result = evaluateDecisionReadiness(input);
     assert.equal(result.status, scenario.expectedStatus);
     assert.equal(result.verdictPermitted, false);
-    assert.equal(result.humanReviewRequired, true);
+    assert.equal(result.humanReviewRequired, false);
     assert.equal(result.decision, 'NO_AUTOMATED_REFEREE_VERDICT');
     if (scenario.expectedReason) assert.ok(result.reasons.includes(scenario.expectedReason) ||
       result.reasons.some((reason) => reason.includes(scenario.expectedReason)));
@@ -61,7 +61,7 @@ test('even a fully populated offside geometry packet cannot issue an automated v
   assert.equal(result.decision, 'NO_AUTOMATED_REFEREE_VERDICT');
 });
 
-test('even a hypothetically validated model only reaches human review readiness', () => {
+test('even a hypothetically validated model does not depend on an in-app human review step', () => {
   const input = {
     ...completeInput('FOUL'),
     specializedModelValidated: true,

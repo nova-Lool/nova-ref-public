@@ -17,17 +17,6 @@ const C={bg:'#070B14',surface:'#0D1625',panel:'#111E30',line:'#263B56',mint:'#75
 type AuditState='idle'|'running'|'passed'|'failed';
 type PipelinePhase='idle'|'verifying'|'decoding'|'detecting'|'tracking'|'saving';
 type VisionFrameResult={frame:SavedEvidenceFrame;result:LocalFrameDetectionResult};
-const INCIDENT_OPTIONS: {id:IncidentType;ar:string;en:string}[]=[
- {id:'OFFSIDE',ar:'تسلل',en:'OFFSIDE'},
- {id:'FOUL',ar:'مخالفة / التحام',en:'FOUL'},
- {id:'HANDBALL',ar:'لمسة يد',en:'HANDBALL'},
- {id:'PENALTY',ar:'ركلة جزاء',en:'PENALTY'},
- {id:'GOAL_VALIDITY',ar:'صحة هدف',en:'GOAL VALIDITY'},
- {id:'VIOLENT_CONDUCT',ar:'سلوك عنيف',en:'VIOLENT CONDUCT'},
- {id:'DOGSO',ar:'منع فرصة محققة',en:'DOGSO'},
- {id:'BALL_OUT',ar:'خروج الكرة',en:'BALL OUT'},
- {id:'OTHER',ar:'واقعة أخرى',en:'OTHER'},
-];
 function Stage({number,title,subtitle,state}:{number:string;title:string;subtitle:string;state:'passed'|'failed'|'blocked'|'pending'}) {
  const color=state==='passed'?C.mint:state==='failed'?C.red:state==='blocked'?C.amber:C.muted;
  const label=state==='passed'?'مكتمل / VERIFIED':state==='failed'?'فشل / FAILED':state==='blocked'?'متوقف بوضوح / BLOCKED':'لم يبدأ / NOT RUN';
@@ -59,7 +48,7 @@ export default function AnalysisRoomScreen(){
  const [savedAnalysis,setSavedAnalysis]=useState<LocalAnalysisRecord|null>(null);
  const [temporalTrackCount,setTemporalTrackCount]=useState(0);
  const [performanceSummary,setPerformanceSummary]=useState<ReturnType<typeof summarizeFramePerformance>|null>(null);
- const [incidentType,setIncidentType]=useState<IncidentType>('OFFSIDE');
+ const incidentType:IncidentType='OTHER';
  const autoRunAttemptedRef=useRef<Set<string>>(new Set());
  const knownEvidenceIdsRef=useRef<Set<string>|null>(null);
  const previousSelectedRef=useRef<string|null>(null);
@@ -110,8 +99,7 @@ export default function AnalysisRoomScreen(){
   specializedModelValidated:false,
   modelMatchesIncidentType:false,
   modelCalibrationPassed:false,
-  humanReviewAvailable:true,
-  ...(incidentType==='OFFSIDE'?{offside:{cameraCalibrationVerified:false,pitchPlaneMappingVerified:false,ballContactMomentVerified:false,secondLastOpponentContextVerified:false,relevantBodyPartsVisible:false,measurementUncertaintyWithinTolerance:false}}:{}),
+  humanReviewAvailable:false,
  }):null;
  const readinessView=describeDecisionReadiness(readiness);
  const integrityStatus=integrity===true?'passed':integrity===false?'failed':audit==='running'&&pipelinePhase==='verifying'?'running':'pending';
@@ -188,15 +176,7 @@ export default function AnalysisRoomScreen(){
     specializedModelValidated:false,
     modelMatchesIncidentType:false,
     modelCalibrationPassed:false,
-    humanReviewAvailable:true,
-    ...(incidentType==='OFFSIDE'?{offside:{
-     cameraCalibrationVerified:false,
-     pitchPlaneMappingVerified:false,
-     ballContactMomentVerified:false,
-     secondLastOpponentContextVerified:false,
-     relevantBodyPartsVisible:false,
-     measurementUncertaintyWithinTolerance:false,
-    }}:{}),
+    humanReviewAvailable:false,
    });
    const incidentReview={
     incidentType,
@@ -205,7 +185,7 @@ export default function AnalysisRoomScreen(){
     missingEvidence:[...incidentReviewResult.missingEvidence],
     decision:'NO_AUTOMATED_REFEREE_VERDICT' as const,
     verdictPermitted:false as const,
-    humanReviewRequired:true as const,
+    humanReviewRequired:false as const,
     evaluatedAt:new Date().toISOString(),
    };
    // Match date and competition transition data are not yet captured by local evidence intake.
@@ -269,42 +249,15 @@ export default function AnalysisRoomScreen(){
    {loading?<ActivityIndicator color={C.mint}/>:items.length===0?<View style={{gap:9}}><Text style={{color:C.muted,fontSize:12}}>لا توجد أدلة محلية محفوظة على هذا الجهاز بعد.</Text><Link href="/(tabs)/case" style={{color:C.mint,fontWeight:'900'}}>فتح استوديو الفيديو ←</Link></View>:items.map(item=><TouchableOpacity key={item.id} disabled={visionBusy} onPress={()=>chooseEvidence(item.id)} style={{borderWidth:1,borderColor:selected===item.id?C.mint:C.line,backgroundColor:selected===item.id?'#122A2A':'#0B1422',borderRadius:12,padding:12,gap:5}}><Text style={{color:C.white,fontWeight:'800',fontSize:12}} numberOfLines={1}>{item.originalFileName||item.id}</Text><Text style={{color:C.muted,fontSize:10}}>{new Date(item.createdAt).toLocaleString()} · {item.frameCount} إطارات · {Math.round(item.sizeBytes/1024/1024*10)/10} MB</Text></TouchableOpacity>)}
   </View>
   {current?<><View style={[panel,{borderColor:'#31516C'}]}>
-   <Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>GUIDED INCIDENT INTAKE / START HERE</Text>
-   <Text style={{color:C.white,fontSize:18,fontWeight:'900'}}>ما الواقعة التي تريد مراجعتها؟</Text>
-   <Text style={{color:C.muted,fontSize:11,lineHeight:18}}>اختر نوع الواقعة فقط لتخصيص قائمة متطلبات الأدلة. الاختيار لا يُعد إثباتًا لوقوع المخالفة ولا يغيّر الفيديو.</Text>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-    {INCIDENT_OPTIONS.map(option=><TouchableOpacity key={option.id} accessibilityRole="button" accessibilityState={{selected:incidentType===option.id}} onPress={()=>setIncidentType(option.id)} style={{borderWidth:1,borderColor:incidentType===option.id?C.mint:C.line,backgroundColor:incidentType===option.id?'#15302F':'#0B1422',borderRadius:12,paddingVertical:10,paddingHorizontal:12,minWidth:'29%',gap:3}}>
-     <Text style={{color:incidentType===option.id?C.mint:C.white,fontSize:12,fontWeight:'900'}}>{option.ar}</Text>
-     <Text style={{color:C.muted,fontSize:8,fontWeight:'800'}}>{option.en}</Text>
-    </TouchableOpacity>)}
-   </View>
-   <View accessibilityLabel="معيار النزاهة وسلامة الأدلة" style={{backgroundColor:'#101B2B',borderColor:integrityPresentation.tone,borderWidth:1,borderRadius:13,padding:13,gap:8}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
-     <Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:0.7}}>EVIDENCE INTEGRITY / معيار النزاهة</Text>
-     <View style={{backgroundColor:'#0B1422',borderRadius:20,paddingHorizontal:9,paddingVertical:5,borderWidth:1,borderColor:integrityPresentation.tone}}>
-      <Text style={{color:integrityPresentation.tone,fontSize:9,fontWeight:'900'}}>{integrityStatus==='passed'?'VERIFIED':integrityStatus==='failed'?'FAILED':integrityStatus==='running'?'CHECKING':'PENDING'}</Text>
-     </View>
-    </View>
-    <Text style={{color:integrityPresentation.tone,fontSize:14,fontWeight:'900'}}>{integrityPresentation.label}</Text>
-    <Text style={{color:C.white,fontSize:11,lineHeight:18}}>{integrityPresentation.detail}</Text>
-    <Text style={{color:C.muted,fontSize:9,lineHeight:15}}>النطاق: ملف الفيديو الأصلي + كل الإطارات المحفوظة · SHA-256 · تحقق محلي على الجهاز فقط.</Text>
-   </View>
+   <Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>AUTOMATIC ANALYSIS / NO MANUAL CLASSIFICATION</Text>
+   <Text style={{color:C.white,fontSize:18,fontWeight:'900'}}>تحليل تلقائي دون إدخال نوع الواقعة</Text>
+   <Text style={{color:C.muted,fontSize:11,lineHeight:19}}>لا يُطلب منك تحديد الواقعة أو الدقيقة أو اللاعبين أو رسم خطوط. يحاول النظام تصنيف الوقائع تلقائيًا عندما يتوفر نموذج متخصص اجتاز التحقق. النموذج الحالي يرصد الأشخاص والكرة فقط، ولذلك لا يدّعي تصنيفًا تحكيميًا.</Text>
    <View style={{backgroundColor:'#0B1422',borderRadius:13,padding:13,gap:7}}>
-    <Text style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>EVIDENCE READINESS / حالة الدليل</Text>
-    <Text style={{color:readinessView.tone==='danger'?C.red:readinessView.tone==='success'?C.mint:C.amber,fontSize:15,fontWeight:'900'}}>{readinessView.labelAr}</Text>
-    <Text style={{color:C.white,fontSize:11,lineHeight:18}}>{readinessView.explanationAr}</Text>
-    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>المفقود أو غير المثبت حتى الآن:</Text>
-    {(readiness?.missingEvidence??[]).slice(0,7).map((item,index)=><Text key={index} style={{color:C.white,fontSize:10,lineHeight:16}}>• {localizeEvidenceRequirement(item)}</Text>)}
-    {(readiness?.reasons??[]).map((item,index)=><Text key={'reason-'+index} style={{color:C.muted,fontSize:9}}>{localizeReadinessReason(item)}</Text>)}
-    <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>لا يوجد قرار آلي · NO AUTOMATED VERDICT</Text>
+    <Text style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>AUTOMATIC RESULT STATUS</Text>
+    <Text style={{color:C.amber,fontSize:15,fontWeight:'900'}}>لم يصدر قرار تحكيمي</Text>
+    <Text style={{color:C.white,fontSize:11,lineHeight:18}}>سيظهر التقرير الفني تلقائيًا بعد اكتمال الرصد، مع فصل المشاهدات الفعلية عن الاستنتاجات غير المتاحة.</Text>
+    <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text>
    </View>
-   {incidentType==='OFFSIDE'?<View style={{borderLeftWidth:3,borderLeftColor:C.amber,paddingLeft:10,gap:4}}>
-    <Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>متطلبات التسلل الدقيقة</Text>
-    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>يلزم تحديد لحظة لعب/لمس الكرة، ومعايرة الكاميرا وإسقاط أرضية الملعب، وتحديد ثاني آخر منافس، وظهور أجزاء الجسم ذات الصلة وقياس عدم اليقين. لا نرسم خط تسلل تخمينيًا.</Text>
-   </View>:<View style={{borderLeftWidth:3,borderLeftColor:C.cyan,paddingLeft:10,gap:4}}>
-    <Text style={{color:C.cyan,fontSize:11,fontWeight:'900'}}>مراجعة الواقعة المختارة</Text>
-    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>نحتاج لحظة الواقعة بوضوح، زاوية رؤية غير محجوبة، وسياقًا كافيًا. رصد person أو sports ball وحده لا يثبت احتكاكًا أو لمسة يد أو مخالفة.</Text>
-   </View>}
   </View><View style={panel}><View style={{gap:4}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>EVIDENCE PREFLIGHT / 01</Text><Text style={{color:C.white,fontSize:17,fontWeight:'900'}}>بوابة التحقق من الأدلة</Text></View>
    <Stage number="01" title="ملف المصدر والبيانات الوصفية" subtitle="تم العثور على سجل القضية محليًا؛ التحقق من سلامته يظهر في المرحلة التالية." state={current?'passed':'pending'}/>
    <Stage number="02" title="سلامة الفيديو والإطارات SHA-256" subtitle="يُعاد حساب بصمة الفيديو وكل إطار محفوظ ومقارنتها بالسجل." state={audit==='running'?'pending':audit==='idle'?'pending':state}/>
@@ -375,7 +328,7 @@ export default function AnalysisRoomScreen(){
    {result.detections.length===0?<Text style={{color:C.muted,fontSize:11}}>لم تُرصد عناصر أعلى من عتبة الثقة في هذا الإطار.</Text>:result.detections.map((detection,detectionIndex)=><Text key={detectionIndex} style={{color:C.white,fontSize:11}}>{detection.label} · {Math.round(detection.score*100)}% {detection.label==='sports ball'?'· كرة رياضية (رصد عام)':''}</Text>)}
    <Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
   </View>)}
-  <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، أدلة هندسية مناسبة، واختبارات مستقلة بمراجعة حكام.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
+  <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، وأدلة هندسية مناسبة، واجتياز اختبارات تحقق مستقلة قبل تفعيل أي قرار آلي.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
   <View style={{gap:7}}><Text style={{color:C.muted,fontSize:10,textAlign:'center'}}>NOVA REF · TRUTH IN EVERY DETAIL. FAIRNESS IN EVERY DECISION.</Text><Link href="/(tabs)/case" style={{color:C.mint,textAlign:'center',fontWeight:'900'}}>إضافة فيديو جديد ←</Link></View>
  </ScrollView>;
 }
