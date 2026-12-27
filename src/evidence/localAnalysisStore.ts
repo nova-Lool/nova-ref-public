@@ -44,7 +44,7 @@ export type LocalAnalysisRecord = {
     missingEvidence: string[];
     decision: 'NO_AUTOMATED_REFEREE_VERDICT';
     verdictPermitted: false;
-    humanReviewRequired: false;
+    humanReviewRequired: boolean;
     evaluatedAt: string;
   };
   modelId: string | null;
