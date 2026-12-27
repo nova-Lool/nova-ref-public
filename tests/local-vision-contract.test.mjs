@@ -97,6 +97,9 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(decodePipeline, /decodeLocalVideoFrames/);
   assert.match(decodePipeline, /resolveLocalDecodedFrames/);
   assert.match(decodePipeline, /INSUFFICIENT_EVIDENCE/);
+  assert.match(decodePipeline, /batch\.frames\.length === 0 && !batch\.endOfStream/);
+  assert.match(decodePipeline, /LOCAL_VIDEO_DECODE_NO_PROGRESS/);
+  assert.match(decodePipeline, /failureCode: 'LOCAL_VIDEO_DECODE_NO_PROGRESS'/);
   assert.match(decoderBridge, /decodeLocalVideoFrames/);
   assert.match(decoderBridge, /resolveLocalDecodedFrames/);
   assert.match(nativeDecoder, /MediaExtractor/);
