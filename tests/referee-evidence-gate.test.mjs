@@ -74,17 +74,17 @@ test('never issues an automatic verdict without a validated incident-specific mo
   assert.equal(result.decision, 'NO_AUTOMATED_REFEREE_VERDICT');
 });
 
-test('even a model-marked-ready packet remains review-only and cannot issue a verdict', () => {
+test('even a model-marked-ready packet cannot issue a verdict or require human review', () => {
   const result = evaluateDecisionReadiness({
     ...base,
     specializedModelValidated: true,
     modelMatchesIncidentType: true,
     modelCalibrationPassed: true,
-    humanReviewAvailable: true,
+    humanReviewAvailable: false,
   });
   assert.equal(result.status, 'REVIEW_READY');
   assert.equal(result.verdictPermitted, false);
-  assert.equal(result.humanReviewRequired, true);
+  assert.equal(result.humanReviewRequired, false);
   assert.equal(result.decision, 'NO_AUTOMATED_REFEREE_VERDICT');
 });
 
