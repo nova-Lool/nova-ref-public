@@ -113,7 +113,10 @@ export async function decodeNextLocalEvidenceBatch(
       job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'SCANNING' });
     }
     if (job.state === 'SCANNING') {
-      job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'COMPLETED' });
+      job = await updateLocalAnalysisJob(job.id, job.revision, {
+        state: job.checkpoints.length > 0 ? 'COMPLETED' : 'INSUFFICIENT_EVIDENCE',
+        failureCode: job.checkpoints.length > 0 ? null : 'NO_DECODABLE_VIDEO_FRAMES',
+      });
     }
   }
 
