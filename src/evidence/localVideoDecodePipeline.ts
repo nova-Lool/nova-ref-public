@@ -54,7 +54,24 @@ export async function decodeNextLocalEvidenceBatch(
     throw new Error('LOCAL_ANALYSIS_SOURCE_METADATA_CHANGED');
   }
   if (['COMPLETED', 'INSUFFICIENT_EVIDENCE'].includes(job.state)) {
-    return { job, decodedThisBatch: 0, endOfStream: true, elapsedMs: 0, rotationDegrees: probe.rotationDegrees, frames: [] };
+    const verifiedFiles = await resolveLocalDecodedFrames(
+      job.id,
+      job.checkpoints.map((checkpoint) => checkpoint.frameFileName),
+      job.checkpoints.map((checkpoint) => checkpoint.frameSha256),
+    );
+    const frames: LocalDecodedVideoFrame[] = job.checkpoints.map((checkpoint, index) => ({
+      sequence: checkpoint.sequence,
+      timestampUs: Math.round(checkpoint.timestampMs * 1000),
+      timestampMs: checkpoint.timestampMs,
+      requestedTimestampMs: checkpoint.requestedTimestampMs,
+      frameFileName: checkpoint.frameFileName,
+      uri: verifiedFiles[index].uri,
+      sha256: verifiedFiles[index].sha256,
+      width: verifiedFiles[index].width,
+      height: verifiedFiles[index].height,
+      rotationDegrees: probe.rotationDegrees,
+    }));
+    return { job, decodedThisBatch: 0, endOfStream: true, elapsedMs: 0, rotationDegrees: probe.rotationDegrees, frames };
   }
   if (['FAILED', 'CANCELLED'].includes(job.state)) {
     throw new Error('LOCAL_ANALYSIS_JOB_TERMINAL');
