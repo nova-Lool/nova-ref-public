@@ -2,6 +2,7 @@ import { getLocalEvidenceSource } from '../evidence/localEvidenceStore';
 import {
   decodeLocalVideoFrames,
   detectLocalFrame,
+  deleteLocalDecodedFrameJob,
   probeLocalVideo,
   type LocalFrameDetectionResult,
 } from './localObjectDetection';
@@ -64,40 +65,45 @@ export async function scanDenseLocalCandidateWindows(
 
   for (const plan of plans) {
     const jobId = `job-case-dense-${evidenceId.slice(5)}-w${plan.windowIndex}`;
-    const batch = await decodeLocalVideoFrames(
-      source.uri,
-      jobId,
-      plan.startMs,
-      plan.intervalMs,
-      plan.maxFrames,
-      1,
-    );
-    const inferenceResults: LocalFrameDetectionResult[] = [];
-    for (const frame of batch.frames) {
-      const result = await detectLocalFrame(
-        frame.uri,
-        frame.timestampUs / 1_000_000,
-        'actual',
-        frame.sha256,
-        frame.rotationDegrees,
+    try {
+      const batch = await decodeLocalVideoFrames(
+        source.uri,
+        jobId,
+        plan.startMs,
+        plan.intervalMs,
+        plan.maxFrames,
+        1,
       );
-      inferenceResults.push(result);
-      totalInferenceMs += result.inferenceMs;
+      const inferenceResults: LocalFrameDetectionResult[] = [];
+      for (const frame of batch.frames) {
+        const result = await detectLocalFrame(
+          frame.uri,
+          frame.timestampUs / 1_000_000,
+          'actual',
+          frame.sha256,
+          frame.rotationDegrees,
+        );
+        inferenceResults.push(result);
+        totalInferenceMs += result.inferenceMs;
+      }
+      totalDecodedFrames += batch.decodedFrameCount;
+      windows.push({
+        windowIndex: plan.windowIndex,
+        candidateIds: plan.candidateIds,
+        startMs: plan.startMs,
+        endMs: plan.endMs,
+        decodedFrameCount: batch.decodedFrameCount,
+        inferenceResults,
+        status: batch.decodedFrameCount === 0
+          ? 'NO_DENSE_FRAMES_DECODED'
+          : batch.frames[batch.frames.length - 1].timestampMs < plan.endMs - plan.intervalMs * 1.5
+            ? 'DENSE_SCAN_PARTIAL'
+            : 'DENSE_LOCAL_SCAN_COMPLETED',
+      });
+    } finally {
+      // Dense rescans are temporary; do not accumulate derived frames between cases.
+      await deleteLocalDecodedFrameJob(jobId);
     }
-    totalDecodedFrames += batch.decodedFrameCount;
-    windows.push({
-      windowIndex: plan.windowIndex,
-      candidateIds: plan.candidateIds,
-      startMs: plan.startMs,
-      endMs: plan.endMs,
-      decodedFrameCount: batch.decodedFrameCount,
-      inferenceResults,
-      status: batch.decodedFrameCount === 0
-        ? 'NO_DENSE_FRAMES_DECODED'
-        : batch.frames[batch.frames.length - 1].timestampMs < plan.endMs - plan.intervalMs * 1.5
-          ? 'DENSE_SCAN_PARTIAL'
-          : 'DENSE_LOCAL_SCAN_COMPLETED',
-    });
   }
 
   const partial = windows.some(window => window.status !== 'DENSE_LOCAL_SCAN_COMPLETED');
