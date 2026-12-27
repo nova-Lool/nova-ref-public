@@ -156,7 +156,7 @@ assert.ok(decodePipeline.includes('getLocalEvidenceSource') && decodePipeline.in
 assert.ok(decodePipeline.includes('updateLocalAnalysisJob') && decodePipeline.includes('frameSha256: frame.sha256'), 'Every decoded frame must be committed to a resumable integrity checkpoint.');
 assert.ok(decodePipeline.includes('decodeLocalVideoFrames'), 'The local analysis job must invoke the native PTS decoder.');
 assert.ok(decodePipeline.includes('resolveLocalDecodedFrames') && decodePipeline.includes('job.checkpoints.map((checkpoint) => checkpoint.frameSha256)'), 'Completed jobs must restore and hash-verify persisted frames for safe analysis retry.');
-assert.ok(decodePipeline.includes('endOfStream') && decodePipeline.includes("state: 'COMPLETED'"), 'The job must complete only after the decoder reports end-of-stream.');
+assert.ok(decodePipeline.includes('if (batch.endOfStream)') && decodePipeline.includes("? 'COMPLETED' : 'INSUFFICIENT_EVIDENCE'"), 'The job must complete only after end-of-stream and must abstain when no frames decode.');
 assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(decodePipeline), 'The decode pipeline must not send evidence to a remote service.');
 
 const decodedPipelineUi = fs.readFileSync('app/(tabs)/analysis.tsx', 'utf8');
