@@ -136,3 +136,60 @@ The current generic EfficientDet-Lite0 / COCO path can detect generic people and
 - Research on visual search in foul-play situations used three independent experienced ex-FIFA referees and retained only unanimous-consensus clips, illustrating the need to preserve and separately report disputed cases.
 
 Research findings are design inputs, not proof that NOVA REF has achieved the reported performance.
+
+
+## 12. Professional automated result presentation
+
+Every completed user run must produce a structured, readable report automatically. The report is generated from on-device evidence and must not require a human to complete, approve or edit it.
+
+### A. Result header
+- Incident label, only when the system has sufficient evidence to classify it.
+- Outcome state: SUPPORTED, NOT_SUPPORTED, INCONCLUSIVE or INSUFFICIENT_EVIDENCE. Use OFFSIDE_GEOMETRY_NOT_VERIFIABLE when offside geometry cannot be established reliably.
+- A plain-language conclusion in Arabic or English according to the app language.
+- A clear notice: automated technical analysis; not an official match or VAR decision.
+- Confidence must be calibrated on a validated, category-specific test set. Until calibration is demonstrated, show “confidence not validated” rather than a fabricated percentage or decorative confidence meter.
+
+### B. Evidence timeline
+- Ordered incident timeline using original media PTS/timebase, not guessed wall-clock timestamps.
+- Key moments with frame references and local evidence thumbnails.
+- Distinguish directly observed facts from model inferences and legal interpretation.
+- Show relevant context before and after the event. Mark missing, blurred, occluded or unsampled intervals.
+- Never draw offside lines, contact points, ball trajectories or player identities unless the underlying geometry/track has passed its own validation gate.
+
+### C. Technical analysis
+- What was detected and tracked, with per-observation reliability and known limitations.
+- Relevant spatial/temporal relationships only when measurable and validated.
+- Alternative plausible interpretations when evidence supports more than one explanation.
+- Explicit reasons for any uncertainty, missed detection or abstention.
+
+### D. Law analysis
+- Applicable IFAB edition and effective date, Law number and exact section.
+- Source link and source-verification state.
+- Explain the rule elements and map each element to the observed evidence.
+- Separate factual observations from subjective elements and avoid inventing law text or competition rules.
+- If the match date/competition rule is unknown, disclose the limitation and do not silently select an edition.
+
+### E. Decision rationale and limitations
+- Explain why the selected outcome follows from the evidence and applicable law.
+- List evidence supporting and evidence contradicting the outcome.
+- List unavailable views, sampling gaps, occlusions, uncertain geometry, codec/decoder warnings and model-scope restrictions.
+- If decisive evidence is missing, return an abstention state with a concise reason; do not force a yes/no answer.
+
+### F. Audit and export
+- Case reference, source SHA-256, frame hashes, decoder/model versions, analysis timestamp, law edition and report schema version.
+- Local-only PDF export and local history; no network upload of video, frames, report evidence or derived features.
+- Reproducible summary of analysis stages and any failed validation gates.
+- The report must clearly distinguish “analysis completed” from “decision validated”. A completed scan is not proof of a correct decision.
+
+### G. Suggested report layout
+1. Decision summary and status.
+2. Incident identification and media integrity.
+3. Evidence timeline and key frames.
+4. Technical findings.
+5. Applicable Law and rule-element mapping.
+6. Rationale and alternative interpretations.
+7. Confidence/calibration disclosure.
+8. Limitations and abstention reason, if any.
+9. Audit fingerprint, model/version and sources.
+
+The same structured report schema should power the in-app result screen, saved history and PDF export so these surfaces cannot contradict one another.
