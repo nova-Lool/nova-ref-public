@@ -85,7 +85,7 @@ type NativeVisionModule = {
   probeVideo(uri: string): Promise<LocalVideoProbe>;
   resolveDecodedFrames(jobId: string, frameFileNames: string[]): Promise<LocalResolvedFrameFile[]>;
   decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
-  detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
+  detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested', rotationDegrees: number): Promise<LocalFrameDetectionResult>;
 };
 
 function nativeVision(): NativeVisionModule {
@@ -235,6 +235,7 @@ export async function detectLocalFrame(
   timestampSeconds: number,
   timestampBasis: 'actual' | 'requested',
   expectedSha256: string,
+  rotationDegrees = 0,
 ): Promise<LocalFrameDetectionResult> {
   if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
   if (!uri.startsWith('file://') && !uri.startsWith('content://')) {
@@ -243,7 +244,8 @@ export async function detectLocalFrame(
   if (!Number.isFinite(timestampSeconds) || timestampSeconds < 0) {
     throw new Error('INVALID_FRAME_TIMESTAMP');
   }
-  const result = await nativeVision().detectFrame(uri, timestampSeconds, timestampBasis);
+  if (![0, 90, 180, 270].includes(rotationDegrees)) throw new Error('INVALID_FRAME_ROTATION');
+  const result = await nativeVision().detectFrame(uri, timestampSeconds, timestampBasis, rotationDegrees);
   if (result.sourceFrameSha256.toLowerCase() !== expectedSha256.toLowerCase()) {
     throw new Error('FRAME_HASH_MISMATCH');
   }
