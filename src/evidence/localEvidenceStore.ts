@@ -325,3 +325,42 @@ export async function verifyLocalEvidence(id: string): Promise<boolean> {
     return false;
   }
 }
+
+
+/**
+ * Resolve the verified source video to its private app-document URI.
+ * Callers must still keep all decoding and derived evidence on-device.
+ */
+export async function getLocalEvidenceSource(id: string): Promise<{
+  uri: string;
+  sha256: string;
+  sizeBytes: number;
+  durationMs: number | null;
+}> {
+  validateEvidenceId(id);
+  const folder = caseDirectory(id);
+  const manifestFile = new File(folder, MANIFEST_NAME);
+  if (!folder.exists || !manifestFile.exists) throw new Error('LOCAL_EVIDENCE_NOT_FOUND');
+
+  const parsed: unknown = JSON.parse(await manifestFile.text());
+  if (!parsed || typeof parsed !== 'object') throw new Error('LOCAL_EVIDENCE_MANIFEST_INVALID');
+  const manifest = parsed as EvidenceManifest | LegacyEvidenceManifest;
+  if (
+    ![1, SCHEMA_VERSION].includes(manifest.schemaVersion) ||
+    manifest.id !== id ||
+    typeof manifest.source?.storedFileName !== 'string' ||
+    !/^[a-zA-Z0-9_-]+\\.[a-zA-Z0-9]{1,8}$/.test(manifest.source.storedFileName) ||
+    !/^[a-fA-F0-9]{64}$/.test(manifest.source.sha256)
+  ) throw new Error('LOCAL_EVIDENCE_MANIFEST_INVALID');
+
+  const video = new File(folder, manifest.source.storedFileName);
+  if (!video.exists || (await video.digest('SHA-256')).toLowerCase() !== manifest.source.sha256.toLowerCase()) {
+    throw new Error('LOCAL_EVIDENCE_SOURCE_INTEGRITY_FAILED');
+  }
+  return {
+    uri: video.uri,
+    sha256: manifest.source.sha256.toLowerCase(),
+    sizeBytes: manifest.source.sizeBytes,
+    durationMs: manifest.source.durationMs,
+  };
+}
