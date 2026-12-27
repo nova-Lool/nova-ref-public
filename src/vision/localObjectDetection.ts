@@ -35,6 +35,14 @@ export type LocalDecodedVideoFrame = {
   rotationDegrees: number;
 };
 
+export type LocalResolvedFrameFile = {
+  frameFileName: string;
+  uri: string;
+  sha256: string;
+  width: number;
+  height: number;
+};
+
 export type LocalVideoDecodeBatch = {
   status: 'DECODED';
   timestampSource: 'MEDIACODEC_BUFFER_INFO_PRESENTATION_TIME_US';
@@ -75,7 +83,7 @@ export type LocalFrameDetectionResult = {
 type NativeVisionModule = {
   getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
   probeVideo(uri: string): Promise<LocalVideoProbe>;
-  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
+  resolveDecodedFrames(jobId: string, frameFileNames: string[]): Promise<LocalResolvedFrameFile[]>;\n  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
 };
 
@@ -194,7 +202,33 @@ export async function decodeLocalVideoFrames(
   return result;
 }
 
-export async function detectLocalFrame(
+
+export async function resolveLocalDecodedFrames(
+  jobId: string,
+  frameFileNames: string[],
+  expectedHashes: string[],
+): Promise<LocalResolvedFrameFile[]> {
+  if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
+  if (!/^job-case-[a-z0-9-]+$/.test(jobId)) throw new Error('INVALID_LOCAL_ANALYSIS_JOB_ID');
+  if (frameFileNames.length !== expectedHashes.length || frameFileNames.length > 500) {
+    throw new Error('INVALID_DECODED_FRAME_MANIFEST');
+  }
+  const files = await nativeVision().resolveDecodedFrames(jobId, frameFileNames);
+  if (files.length !== frameFileNames.length) throw new Error('DECODED_FRAME_LIST_INCOMPLETE');
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    if (
+      file.frameFileName !== frameFileNames[index] ||
+      file.sha256.toLowerCase() !== expectedHashes[index].toLowerCase() ||
+      !/^[a-fA-F0-9]{64}$/.test(file.sha256) ||
+      !file.uri.startsWith('file://') ||
+      !Number.isInteger(file.width) || file.width <= 0 ||
+      !Number.isInteger(file.height) || file.height <= 0
+    ) throw new Error('DECODED_FRAME_INTEGRITY_FAILED');
+  }
+  return files;
+}
+\nexport async function detectLocalFrame(
   uri: string,
   timestampSeconds: number,
   timestampBasis: 'actual' | 'requested',
