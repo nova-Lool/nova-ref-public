@@ -49,7 +49,8 @@ assert.ok(localRoom.includes('describeDecisionReadiness'), 'Analysis Room must p
 assert.ok(localRoom.includes('localizeEvidenceRequirement') && localRoom.includes('localizeReadinessReason'), 'Analysis Room must explain missing evidence and reason codes.');
 assert.ok(readinessPresentation.includes('verdictPermitted: false'), 'Readiness presentation must never permit automated referee verdicts.');
 assert.ok(readinessPresentation.includes('OFFSIDE_GEOMETRY_NOT_VERIFIABLE'), 'Arabic readiness presentation must preserve the offside geometry abstention state.');
-assert.ok(localRoom.includes('INCIDENT_OPTIONS'), 'Analysis Room must offer guided incident selection.');
+assert.ok(!localRoom.includes('INCIDENT_OPTIONS') && !localRoom.includes('setIncidentType'), 'Analysis Room must not require manual incident classification.');
+assert.ok(localRoom.includes('AUTOMATIC ANALYSIS / NO MANUAL CLASSIFICATION'), 'Analysis Room must clearly present the automatic-only workflow.');
 assert.ok(readinessPresentation.includes('OFFSIDE_GEOMETRY_NOT_VERIFIABLE'), 'Shared readiness presentation must expose unverified offside geometry.');
 assert.ok(localRoom.includes('NO AUTOMATED VERDICT'), 'Incident intake must never imply an automated referee verdict.');
 assert.ok(localRoom.includes('specializedModelValidated:false'), 'The UI must fail closed until an incident-specific model is validated.');
