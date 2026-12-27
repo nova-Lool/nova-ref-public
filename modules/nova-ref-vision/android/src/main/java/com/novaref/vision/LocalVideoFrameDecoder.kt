@@ -178,6 +178,33 @@ internal object LocalVideoFrameDecoder {
     }
   }
 
+
+  fun resolve(context: Context, jobId: String, frameFileNames: List<String>): List<Map<String, Any>> {
+    require(jobId.matches(Regex("job-case-[a-z0-9-]+"))) { "INVALID_LOCAL_ANALYSIS_JOB_ID" }
+    require(frameFileNames.size <= 500) { "INVALID_FRAME_LIST_LIMIT" }
+    val root = File(context.filesDir, "nova-ref-decoded-frames").canonicalFile
+    val outputDir = File(root, jobId).canonicalFile
+    require(outputDir.path.startsWith(root.path + File.separator)) { "INVALID_FRAME_OUTPUT_PATH" }
+    return frameFileNames.map { name ->
+      require(name.matches(Regex("frame-[a-zA-Z0-9_-]+\\.jpg"))) { "INVALID_DECODED_FRAME_NAME" }
+      val file = File(outputDir, name).canonicalFile
+      require(file.path.startsWith(outputDir.path + File.separator) && file.isFile) { "DECODED_FRAME_NOT_FOUND" }
+      require(file.length() in 1..MAX_FRAME_BYTES.toLong()) { "DECODED_FRAME_SIZE_INVALID" }
+      val bytes = file.inputStream().use { it.readBytes() }
+      val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+      require(bounds.outWidth > 0 && bounds.outHeight > 0 &&
+        bounds.outWidth.toLong() * bounds.outHeight.toLong() <= MAX_FRAME_PIXELS) { "DECODED_FRAME_INVALID" }
+      mapOf(
+        "frameFileName" to name,
+        "uri" to Uri.fromFile(file).toString(),
+        "sha256" to sha256(bytes),
+        "width" to bounds.outWidth,
+        "height" to bounds.outHeight
+      )
+    }
+  }
+
   private fun awaitImage(reader: ImageReader, timeoutMs: Long): Image {
     val deadline = SystemClock.elapsedRealtime() + timeoutMs
     while (SystemClock.elapsedRealtime() < deadline) {
