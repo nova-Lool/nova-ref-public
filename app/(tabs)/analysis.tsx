@@ -54,6 +54,7 @@ export default function AnalysisRoomScreen(){
  const [pipelinePhase,setPipelinePhase]=useState<PipelinePhase>('idle');
  const [failedPhase,setFailedPhase]=useState<PipelinePhase|null>(null);
  const [visionProgress,setVisionProgress]=useState(0);
+ const [visionTotalFrames,setVisionTotalFrames]=useState(0);
  const [savedAnalysisId,setSavedAnalysisId]=useState<string|null>(null);
  const [savedAnalysis,setSavedAnalysis]=useState<LocalAnalysisRecord|null>(null);
  const [temporalTrackCount,setTemporalTrackCount]=useState(0);
@@ -86,7 +87,7 @@ export default function AnalysisRoomScreen(){
   if(previousSelectedRef.current===selected)return;
   previousSelectedRef.current=selected;
   setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};
-  setVisionResults([]);setVisionProgress(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);
+  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);
   setPerformanceSummary(null);setFailedPhase(null);setError('');
  },[selected]);
  useEffect(()=>{
@@ -121,7 +122,7 @@ export default function AnalysisRoomScreen(){
    :integrityStatus==='running'
     ?{label:'جارٍ التحقق من البصمات…',detail:'يُعاد حساب SHA-256 للفيديو الأصلي والإطارات قبل تشغيل أي رصد.',tone:C.cyan}
     :{label:'لم يبدأ التحقق بعد',detail:'وجود بصمة محفوظة لا يعني أنها تحققت. شغّل الفحص المحلي أولًا؛ لا تُعرض سلامة الأدلة على أنها مؤكدة قبل اكتماله.',tone:C.amber};
- const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setFailedPhase(null);setError('');};
+ const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setFailedPhase(null);setError('');};
  const runAutomaticLocalPipeline=async()=>{
   if(!current||visionBusy||audit==='running')return;
   const pipelineStartedAt=Date.now();
@@ -152,6 +153,7 @@ export default function AnalysisRoomScreen(){
     uri:frame.uri,
    }));
    if(analysisFrames.length===0)throw new Error('NO_DECODABLE_VIDEO_FRAMES: لم يتم استخراج إطارات قابلة للتحقق من الفيديو.');
+   setVisionTotalFrames(analysisFrames.length);
    activePhase='detecting';setPipelinePhase('detecting');
    const completed:VisionFrameResult[]=[];
    for(let index=0;index<analysisFrames.length;index+=1){
@@ -254,7 +256,7 @@ export default function AnalysisRoomScreen(){
  const refresh=async()=>{setRefreshing(true);await load();const status=await getLocalVisionStatus();setModelStatus(status);setRefreshing(false);};
  const panel={backgroundColor:C.panel,borderColor:C.line,borderWidth:1,borderRadius:19,padding:16,gap:11} as const;
  const state=audit==='passed'?'passed':audit==='failed'?'failed':'pending';
- const stage04=visionResults.length===0?(modelStatus?.modelAvailable?'pending':'blocked'):(visionResults.length===current?.frames.length&&!visionBusy?'passed':'pending');
+ const stage04=visionResults.length===0?(modelStatus?.modelAvailable?'pending':'blocked'):(visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy?'passed':'pending');
  const detectedCount=visionResults.reduce((sum,item)=>sum+item.result.detections.length,0);
  const timelineFrames=visionResults.length>0
   ?visionResults.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections}))
@@ -330,11 +332,11 @@ export default function AnalysisRoomScreen(){
    <TouchableOpacity disabled={!modelStatus?.modelAvailable||visionBusy||audit==='running'||current.frames.length===0} onPress={()=>void runAutomaticLocalPipeline()} style={{backgroundColor:modelStatus?.modelAvailable?'#1D4C50':'#263348',borderRadius:12,padding:14,alignItems:'center',opacity:visionBusy||audit==='running'||!modelStatus?.modelAvailable?0.55:1}}>
     <Text style={{color:C.white,fontWeight:'900'}}>{visionBusy?('جارٍ الفحص والرصد '+visionProgress+'/'+current.frames.length+'…'):'ابدأ التحليل المحلي التلقائي / RUN LOCAL ANALYSIS'}</Text>
    </TouchableOpacity>
-   <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>بضغطة واحدة: فحص سلامة المصدر والإطارات أولًا، ثم تشغيل النموذج على عينة زمنية تصل إلى 48 إطارًا تغطي مدة الفيديو بالكامل. هذه عينة متباعدة وليست فحصًا لكل إطار؛ قد تفوت واقعة قصيرة بين العينات، ولا يصدر قرارًا تحكيميًا.</Text>
-   {visionBusy?<View style={{height:5,backgroundColor:'#263348',borderRadius:5,overflow:'hidden'}}><View style={{height:5,width:(visionProgress/Math.max(current.frames.length,1)*100)+'%',backgroundColor:C.mint}}/></View>:null}
+   <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>بضغطة واحدة: التحقق من سلامة المصدر، ثم فك إطارات الفيديو محليًا واستخراج عينة زمنية متباعدة بحد أقصى 500 إطار عبر مدة الفيديو، ثم الرصد العام. ليست معالجة لكل إطار؛ قد تفوت الوقائع القصيرة، ولا يصدر قرار تحكيمي.</Text>
+   {visionBusy?<View style={{height:5,backgroundColor:'#263348',borderRadius:5,overflow:'hidden'}}><View style={{height:5,width:(visionProgress/Math.max(visionTotalFrames,1)*100)+'%',backgroundColor:C.mint}}/></View>:null}
     {visionBusy?<Text accessibilityLiveRegion="polite" style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>{pipelinePhase==='verifying'?'المرحلة 1/5 · التحقق من سلامة الأدلة':pipelinePhase==='decoding'?'المرحلة 2/5 · فك إطارات الفيديو محليًا':pipelinePhase==='detecting'?'المرحلة 3/5 · رصد الإطارات محليًا':pipelinePhase==='tracking'?'المرحلة 4/5 · تنظيم الرصد الزمني':pipelinePhase==='saving'?'المرحلة 5/5 · حفظ سجل التحليل محليًا':'جارٍ تجهيز التحليل'}</Text>:null}
    {visionBusy&&pipelinePhase!=='saving'?<TouchableOpacity accessibilityRole="button" onPress={()=>{cancelRequestedRef.current=true;setError('جارٍ إيقاف التحليل بعد انتهاء العملية المحلية الحالية…');}} style={{borderWidth:1,borderColor:C.red,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.red,fontWeight:'900'}}>إيقاف التحليل بأمان / CANCEL ANALYSIS</Text></TouchableOpacity>:null}
-   {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>اكتمل الرصد لهذه العينة: {visionResults.length} إطار · {detectedCount} رصد عام. {savedAnalysisId?'حُفظ سجل الرصد محليًا على الجهاز.':'جارٍ حفظ سجل الرصد المحلي أو تعذر حفظه؛ راجع رسالة الحالة أعلاه.'} تكوّنت {temporalTrackCount} مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين. لا يوجد حكم تحكيمي.</Text>:null}
+   {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>اكتمل الرصد لهذه العينة: {visionResults.length} من {visionTotalFrames} إطارًا · {detectedCount} رصد عام. {savedAnalysisId?'حُفظ سجل الرصد محليًا على الجهاز.':'جارٍ حفظ سجل الرصد المحلي أو تعذر حفظه؛ راجع رسالة الحالة أعلاه.'} تكوّنت {temporalTrackCount} مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين. لا يوجد حكم تحكيمي.</Text>:null}
    {performanceSummary?<View style={{backgroundColor:'#0B1422',borderRadius:12,padding:12,gap:5}}><Text style={{color:C.cyan,fontWeight:'900',fontSize:11}}>LOCAL PERFORMANCE · قياس هذه العينة</Text><Text style={{color:C.white,fontSize:11}}>متوسط الاستدلال: {performanceSummary.meanInferenceMs.toFixed(1)} ms · P95: {performanceSummary.p95InferenceMs.toFixed(1)} ms</Text><Text style={{color:C.white,fontSize:11}}>إجمالي زمن الاستدلال: {performanceSummary.totalInferenceMs.toFixed(1)} ms · زمن المسار: {performanceSummary.pipelineElapsedMs} ms</Text><Text style={{color:C.white,fontSize:11}}>معدل معالجة العينة: {performanceSummary.sampledInferenceFps?.toFixed(2)??'—'} إطار/ثانية · عدد الإطارات: {performanceSummary.measuredFrames}</Text><Text style={{color:C.muted,fontSize:9}}>قياس تشغيل محلي لهذه العينة والجهاز فقط؛ لا يمثل دقة النموذج أو أداء كل الهواتف.</Text></View>:null}
    {savedAnalysisId?<Link href="/(tabs)/report" style={{color:C.mint,fontWeight:'900'}}>فتح سجل التحليلات والتقارير المحلية ←</Link>:null}
   </View>
