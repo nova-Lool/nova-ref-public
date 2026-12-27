@@ -88,7 +88,7 @@ function validateJob(value: unknown, expectedId?: string): LocalAnalysisJob {
       checkpoint.timestampMs < previousTimestamp ||
       !Number.isFinite(checkpoint.requestedTimestampMs) ||
       checkpoint.requestedTimestampMs < 0 ||
-      !/^frame-[a-zA-Z0-9_-]+\\.jpg$/.test(checkpoint.frameFileName) ||
+      !/^frame-[a-zA-Z0-9_-]+\.jpg$/.test(checkpoint.frameFileName) ||
       !/^[a-fA-F0-9]{64}$/.test(checkpoint.frameSha256)
     ) throw new Error('LOCAL_JOB_CHECKPOINT_INVALID');
     previousSequence = checkpoint.sequence;
@@ -153,9 +153,9 @@ export async function listRecoverableLocalAnalysisJobs(): Promise<LocalAnalysisJ
   if (!root.exists) return [];
   const jobs: LocalAnalysisJob[] = [];
   for (const entry of root.list()) {
-    if (!(entry instanceof File) || !/^job-case-[a-z0-9-]+\\.json$/.test(entry.name)) continue;
+    if (!(entry instanceof File) || !/^job-case-[a-z0-9-]+\.json$/.test(entry.name)) continue;
     try {
-      const job = validateJob(JSON.parse(await entry.text()), entry.name.replace(/\\.json$/, ''));
+      const job = validateJob(JSON.parse(await entry.text()), entry.name.replace(/\.json$/, ''));
       if (['QUEUED', 'VALIDATING', 'DECODING', 'SCANNING', 'PAUSED'].includes(job.state)) jobs.push(job);
     } catch {
       // Corrupt jobs are excluded and never resumed as trusted work.
