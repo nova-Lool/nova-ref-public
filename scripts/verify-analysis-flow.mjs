@@ -135,3 +135,16 @@ assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(localJobs), 'Local job p
 assert.ok(evidenceStore.includes('export async function getLocalEvidenceSource'), 'Analysis jobs must resolve the verified private source video.');
 assert.ok(evidenceStore.includes('LOCAL_EVIDENCE_SOURCE_INTEGRITY_FAILED'), 'Source resolution must re-check the video SHA-256 before processing.');
 console.log('NOVA REF resumable local job and private source guards: PASS');
+
+
+// MediaCodec frame decoding must be local, PTS-based, bounded, and integrity-addressable.
+const frameDecoder = fs.readFileSync('modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt', 'utf8');
+assert.ok(frameDecoder.includes('MediaExtractor()') && frameDecoder.includes('MediaCodec.createDecoderByType'), 'Video frames must be decoded by Android media codecs.'); 
+assert.ok(frameDecoder.includes('MediaCodec.BufferInfo()') && frameDecoder.includes('presentationTimeUs'), 'Frame timestamps must come from decoder presentation timestamps.'); 
+assert.ok(frameDecoder.includes('ImageReader.newInstance') && frameDecoder.includes('YUV_420_888'), 'Decoded frames must use a bounded native image surface.'); 
+assert.ok(frameDecoder.includes('MAX_FRAME_BYTES') && frameDecoder.includes('MAX_FRAME_PIXELS'), 'Decoded frames must have explicit memory and size limits.'); 
+assert.ok(frameDecoder.includes('nova-ref-decoded-frames') && frameDecoder.includes('context.filesDir'), 'Decoded frames must remain in app-private storage.'); 
+assert.ok(frameDecoder.includes('sha256(jpeg)'), 'Every extracted frame must receive a SHA-256 integrity hash.'); 
+assert.ok(frameDecoder.includes('endOfStream') && frameDecoder.includes('startSequence'), 'Frame decoding must expose completion and resumable sequence metadata.'); 
+assert.ok(!/(fetch\\(|\\.upload\\(|supabase|gemini)/i.test(frameDecoder), 'Native frame decoding must not access network or remote AI.'); 
+assert.ok(localVisionApi.includes('export async function decodeLocalVideoFrames'), 'The app must expose a validated PTS frame decoding API.'); 
