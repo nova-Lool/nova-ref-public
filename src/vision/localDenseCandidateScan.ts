@@ -94,7 +94,7 @@ export async function scanDenseLocalCandidateWindows(
       inferenceResults,
       status: batch.decodedFrameCount === 0
         ? 'NO_DENSE_FRAMES_DECODED'
-        : batch.endOfStream && plan.endMs < probe.durationMs
+        : batch.frames[batch.frames.length - 1].timestampMs < plan.endMs - plan.intervalMs * 1.5
           ? 'DENSE_SCAN_PARTIAL'
           : 'DENSE_LOCAL_SCAN_COMPLETED',
     });
