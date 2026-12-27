@@ -167,7 +167,7 @@ export async function decodeLocalVideoFrames(
   if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
   if (!uri.startsWith('file://') && !uri.startsWith('content://')) throw new Error('UNSUPPORTED_VIDEO_URI');
   if (!/^job-case-[a-z0-9-]+$/.test(jobId)) throw new Error('INVALID_LOCAL_ANALYSIS_JOB_ID');
-  if (!Number.isFinite(startAfterMs) || startAfterMs < 0) throw new Error('INVALID_RESUME_TIMESTAMP');
+  if (!Number.isInteger(startAfterMs) || startAfterMs < 0) throw new Error('INVALID_RESUME_TIMESTAMP');
   if (!Number.isInteger(intervalMs) || intervalMs < 100 || intervalMs > 60_000) throw new Error('INVALID_FRAME_INTERVAL');
   if (!Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 500) throw new Error('INVALID_FRAME_LIMIT');
   if (!Number.isInteger(startSequence) || startSequence < 1 || startSequence + maxFrames - 1 > 500) {
