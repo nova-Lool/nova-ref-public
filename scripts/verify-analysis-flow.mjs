@@ -155,3 +155,12 @@ assert.ok(decodePipeline.includes('updateLocalAnalysisJob') && decodePipeline.in
 assert.ok(decodePipeline.includes('decodeLocalVideoFrames'), 'The local analysis job must invoke the native PTS decoder.');
 assert.ok(decodePipeline.includes('endOfStream') && decodePipeline.includes("state: 'COMPLETED'"), 'The job must complete only after the decoder reports end-of-stream.');
 assert.ok(!/(fetch\\(|\\.upload\\(|supabase|gemini)/i.test(decodePipeline), 'The decode pipeline must not send evidence to a remote service.');
+
+const decodedPipelineUi = fs.readFileSync('app/(tabs)/analysis.tsx', 'utf8');
+const resolvedFramesApi = fs.readFileSync('src/vision/localObjectDetection.ts', 'utf8');
+const persistedFrameResolver = fs.readFileSync('modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt', 'utf8');
+assert.ok(decodedPipelineUi.includes('decodeNextLocalEvidenceBatch'), 'Analysis Room must decode the original local video before frame inference.');
+assert.ok(decodedPipelineUi.includes("pipelinePhase==='decoding'"), 'Analysis Room must show a dedicated local video decoding phase.');
+assert.ok(decodedPipelineUi.includes('LOCAL_VIDEO_DECODE_INCOMPLETE'), 'Partial decode batches must not be accepted as a complete scan.');
+assert.ok(resolvedFramesApi.includes('resolveLocalDecodedFrames'), 'Previously decoded frames must be resolved through a verified local API.');
+assert.ok(persistedFrameResolver.includes('fun resolve(') && persistedFrameResolver.includes('sha256(bytes)'), 'Persisted decoded frames must be re-read and hash-verified before reuse.');
