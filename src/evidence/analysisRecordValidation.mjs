@@ -54,6 +54,12 @@ export function validateAnalysisProvenance(input) {
   return Object.freeze({ valid: true, error: null });
 }
 
+function validIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function failure(error) {
   return Object.freeze({ valid: false, error });
 }
@@ -88,6 +94,49 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
         review.humanReviewRequired !== true ||
         !Number.isFinite(Date.parse(review.evaluatedAt ?? ''))) {
       return failure('INVALID_STORED_INCIDENT_REVIEW');
+    }
+  }
+  if (record.rulesetReview !== undefined) {
+    const ruleset = record.rulesetReview;
+    if (!ruleset || typeof ruleset !== 'object' ||
+        !['UNVERIFIED_RULESET', 'RULESET_SELECTED_METADATA_ONLY'].includes(ruleset.status) ||
+        !(ruleset.edition === null || typeof ruleset.edition === 'string') ||
+        !(ruleset.effectiveFrom === null || typeof ruleset.effectiveFrom === 'string') ||
+        typeof ruleset.sourceStatus !== 'string' ||
+        typeof ruleset.reason !== 'string' ||
+        !Array.isArray(ruleset.missing) || !ruleset.missing.every(item => typeof item === 'string') ||
+        ruleset.legalAssessmentPermitted !== false ||
+        (ruleset.selectedBy !== undefined && typeof ruleset.selectedBy !== 'string')) {
+      return failure('INVALID_STORED_RULESET_REVIEW');
+    }
+    if (ruleset.status === 'UNVERIFIED_RULESET' && (ruleset.edition !== null || ruleset.effectiveFrom !== null ||
+        ruleset.selectedBy !== undefined || ruleset.transitionReview !== undefined)) {
+      return failure('UNVERIFIED_RULESET_MUST_NOT_CLAIM_EDITION');
+    }
+    if (ruleset.status === 'RULESET_SELECTED_METADATA_ONLY' &&
+        (typeof ruleset.edition !== 'string' || !ruleset.edition.trim() ||
+         !validIsoDate(ruleset.effectiveFrom) ||
+         !['MATCH_DATE_AND_COMPETITION_START_DATE', 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION'].includes(ruleset.selectedBy))) {
+      return failure('INVALID_SELECTED_RULESET_METADATA');
+    }
+    if (ruleset.transitionReview !== undefined) {
+      const transition = ruleset.transitionReview;
+      if (!transition || typeof transition !== 'object' ||
+          typeof transition.reviewerId !== 'string' || !transition.reviewerId.trim() ||
+          !validIsoDate(transition.verifiedAt) ||
+          typeof transition.evidenceUrl !== 'string') {
+        return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW');
+      }
+      let evidenceUrl;
+      try { evidenceUrl = new URL(transition.evidenceUrl); } catch { return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW'); }
+      if (evidenceUrl.protocol !== 'https:' || !evidenceUrl.hostname || evidenceUrl.username || evidenceUrl.password ||
+          ruleset.selectedBy !== 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION') {
+        return failure('INVALID_STORED_IFAB_TRANSITION_REVIEW');
+      }
+    }
+    if (ruleset.selectedBy === 'MATCH_DATE_AND_HUMAN_REVIEWED_COMPETITION_TRANSITION' &&
+        ruleset.transitionReview === undefined) {
+      return failure('IFAB_TRANSITION_REVIEW_PROVENANCE_REQUIRED');
     }
   }
   if (record.decisionStatus !== 'REFEREE_MODEL_NOT_VALIDATED' ||
