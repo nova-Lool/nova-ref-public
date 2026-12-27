@@ -52,7 +52,7 @@ assert.ok(readinessPresentation.includes('OFFSIDE_GEOMETRY_NOT_VERIFIABLE'), 'Ar
 assert.ok(!localRoom.includes('INCIDENT_OPTIONS') && !localRoom.includes('setIncidentType'), 'Analysis Room must not require manual incident classification.');
 assert.ok(localRoom.includes('AUTOMATIC ANALYSIS / NO MANUAL CLASSIFICATION'), 'Analysis Room must clearly present the automatic-only workflow.');
 assert.ok(readinessPresentation.includes('OFFSIDE_GEOMETRY_NOT_VERIFIABLE'), 'Shared readiness presentation must expose unverified offside geometry.');
-assert.ok(localRoom.includes('NO AUTOMATED VERDICT'), 'Incident intake must never imply an automated referee verdict.');
+assert.ok(localRoom.includes('NO REFEREE VERDICT') && localRoom.includes('لم يصدر قرار تحكيمي'), 'Analysis Room must clearly abstain from unvalidated referee verdicts.');
 assert.ok(localRoom.includes('specializedModelValidated:false'), 'The UI must fail closed until an incident-specific model is validated.');
 assert.ok(localRoom.includes('autoRunAttemptedRef'), 'New local evidence must be scanned automatically once.');
 assert.ok(localRoom.includes('runPipelineRef.current=runAutomaticLocalPipeline'), 'Automatic scan must use the same guarded local pipeline as manual retry.');
