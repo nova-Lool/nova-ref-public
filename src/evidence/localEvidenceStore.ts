@@ -349,7 +349,7 @@ export async function getLocalEvidenceSource(id: string): Promise<{
     ![1, SCHEMA_VERSION].includes(manifest.schemaVersion) ||
     manifest.id !== id ||
     typeof manifest.source?.storedFileName !== 'string' ||
-    !/^[a-zA-Z0-9_-]+\\.[a-zA-Z0-9]{1,8}$/.test(manifest.source.storedFileName) ||
+    !/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]{1,8}$/.test(manifest.source.storedFileName) ||
     !/^[a-fA-F0-9]{64}$/.test(manifest.source.sha256)
   ) throw new Error('LOCAL_EVIDENCE_MANIFEST_INVALID');
 
