@@ -73,7 +73,7 @@ export async function decodeNextLocalEvidenceBatch(
   const batch = await decodeLocalVideoFrames(
     source.uri,
     job.id,
-    job.coverage.requestedThroughMs,
+    Math.floor(job.coverage.requestedThroughMs),
     intervalMs,
     maxFrames,
     job.nextSequence,
