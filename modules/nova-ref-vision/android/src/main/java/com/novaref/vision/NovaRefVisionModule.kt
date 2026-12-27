@@ -78,6 +78,52 @@ class NovaRefVisionModule : Module() {
       }
     }
 
+    // Probe only app-local video URIs. This is metadata preflight, not incident analysis.
+    AsyncFunction("probeVideo") { videoUri: String ->
+      val uri = Uri.parse(videoUri)
+      if (uri.scheme != "file" && uri.scheme != "content") {
+        throw IllegalArgumentException("UNSUPPORTED_VIDEO_URI")
+      }
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE")
+      val retriever = android.media.MediaMetadataRetriever()
+      try {
+        retriever.setDataSource(context, uri)
+        val durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+          ?.toLongOrNull()
+        val width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+          ?.toIntOrNull()
+        val height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+          ?.toIntOrNull()
+        val rotation = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+          ?.toIntOrNull() ?: 0
+        val frameRate = if (android.os.Build.VERSION.SDK_INT >= 23) {
+          retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)
+            ?.toFloatOrNull()
+        } else null
+        if (durationMs == null || durationMs <= 0L || width == null || width <= 0 ||
+          height == null || height <= 0) {
+          throw IllegalArgumentException("VIDEO_METADATA_INCOMPLETE")
+        }
+        mapOf(
+          "status" to "PROBED",
+          "durationMs" to durationMs,
+          "width" to width,
+          "height" to height,
+          "rotationDegrees" to rotation,
+          "captureFrameRate" to frameRate,
+          "timestampSource" to "ANDROID_MEDIA_METADATA_RETRIEVER",
+          "analysisScope" to "METADATA_PREFLIGHT_ONLY"
+        )
+      } catch (error: Exception) {
+        throw IllegalArgumentException(
+          "VIDEO_PROBE_FAILED: ${error.javaClass.simpleName}: ${error.message ?: "no detail"}".take(500)
+        )
+      } finally {
+        retriever.release()
+      }
+    }
+
     // AsyncFunction runs away from the JavaScript thread. A single lock protects
     // the reusable detector because MediaPipe instances are not concurrent-safe.
     AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String ->
