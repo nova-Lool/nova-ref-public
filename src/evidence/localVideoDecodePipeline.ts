@@ -5,7 +5,7 @@ import {
   updateLocalAnalysisJob,
   type LocalAnalysisJob,
 } from './localAnalysisJobStore';
-import { decodeLocalVideoFrames, probeLocalVideo, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
+import { decodeLocalVideoFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
