@@ -17,17 +17,6 @@ const C={bg:'#070B14',surface:'#0D1625',panel:'#111E30',line:'#263B56',mint:'#75
 type AuditState='idle'|'running'|'passed'|'failed';
 type PipelinePhase='idle'|'verifying'|'decoding'|'detecting'|'tracking'|'saving';
 type VisionFrameResult={frame:SavedEvidenceFrame;result:LocalFrameDetectionResult};
-const INCIDENT_OPTIONS: {id:IncidentType;ar:string;en:string}[]=[
- {id:'OFFSIDE',ar:'تسلل',en:'OFFSIDE'},
- {id:'FOUL',ar:'مخالفة / التحام',en:'FOUL'},
- {id:'HANDBALL',ar:'لمسة يد',en:'HANDBALL'},
- {id:'PENALTY',ar:'ركلة جزاء',en:'PENALTY'},
- {id:'GOAL_VALIDITY',ar:'صحة هدف',en:'GOAL VALIDITY'},
- {id:'VIOLENT_CONDUCT',ar:'سلوك عنيف',en:'VIOLENT CONDUCT'},
- {id:'DOGSO',ar:'منع فرصة محققة',en:'DOGSO'},
- {id:'BALL_OUT',ar:'خروج الكرة',en:'BALL OUT'},
- {id:'OTHER',ar:'واقعة أخرى',en:'OTHER'},
-];
 function Stage({number,title,subtitle,state}:{number:string;title:string;subtitle:string;state:'passed'|'failed'|'blocked'|'pending'}) {
  const color=state==='passed'?C.mint:state==='failed'?C.red:state==='blocked'?C.amber:C.muted;
  const label=state==='passed'?'مكتمل / VERIFIED':state==='failed'?'فشل / FAILED':state==='blocked'?'متوقف بوضوح / BLOCKED':'لم يبدأ / NOT RUN';
@@ -59,7 +48,7 @@ export default function AnalysisRoomScreen(){
  const [savedAnalysis,setSavedAnalysis]=useState<LocalAnalysisRecord|null>(null);
  const [temporalTrackCount,setTemporalTrackCount]=useState(0);
  const [performanceSummary,setPerformanceSummary]=useState<ReturnType<typeof summarizeFramePerformance>|null>(null);
- const [incidentType,setIncidentType]=useState<IncidentType>('OFFSIDE');
+ const incidentType:IncidentType='OTHER';
  const autoRunAttemptedRef=useRef<Set<string>>(new Set());
  const knownEvidenceIdsRef=useRef<Set<string>|null>(null);
  const previousSelectedRef=useRef<string|null>(null);
@@ -110,7 +99,7 @@ export default function AnalysisRoomScreen(){
   specializedModelValidated:false,
   modelMatchesIncidentType:false,
   modelCalibrationPassed:false,
-  humanReviewAvailable:true,
+  humanReviewAvailable:false,
   ...(incidentType==='OFFSIDE'?{offside:{cameraCalibrationVerified:false,pitchPlaneMappingVerified:false,ballContactMomentVerified:false,secondLastOpponentContextVerified:false,relevantBodyPartsVisible:false,measurementUncertaintyWithinTolerance:false}}:{}),
  }):null;
  const readinessView=describeDecisionReadiness(readiness);
@@ -205,7 +194,7 @@ export default function AnalysisRoomScreen(){
     missingEvidence:[...incidentReviewResult.missingEvidence],
     decision:'NO_AUTOMATED_REFEREE_VERDICT' as const,
     verdictPermitted:false as const,
-    humanReviewRequired:true as const,
+    humanReviewRequired:false as const,
     evaluatedAt:new Date().toISOString(),
    };
    // Match date and competition transition data are not yet captured by local evidence intake.
@@ -296,7 +285,7 @@ export default function AnalysisRoomScreen(){
     <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>المفقود أو غير المثبت حتى الآن:</Text>
     {(readiness?.missingEvidence??[]).slice(0,7).map((item,index)=><Text key={index} style={{color:C.white,fontSize:10,lineHeight:16}}>• {localizeEvidenceRequirement(item)}</Text>)}
     {(readiness?.reasons??[]).map((item,index)=><Text key={'reason-'+index} style={{color:C.muted,fontSize:9}}>{localizeReadinessReason(item)}</Text>)}
-    <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>لا يوجد قرار آلي · NO AUTOMATED VERDICT</Text>
+    <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>لا يوجد قرار تحكيمي آلي في هذا الإصدار · NO REFEREE VERDICT</Text>
    </View>
    {incidentType==='OFFSIDE'?<View style={{borderLeftWidth:3,borderLeftColor:C.amber,paddingLeft:10,gap:4}}>
     <Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>متطلبات التسلل الدقيقة</Text>
@@ -375,7 +364,7 @@ export default function AnalysisRoomScreen(){
    {result.detections.length===0?<Text style={{color:C.muted,fontSize:11}}>لم تُرصد عناصر أعلى من عتبة الثقة في هذا الإطار.</Text>:result.detections.map((detection,detectionIndex)=><Text key={detectionIndex} style={{color:C.white,fontSize:11}}>{detection.label} · {Math.round(detection.score*100)}% {detection.label==='sports ball'?'· كرة رياضية (رصد عام)':''}</Text>)}
    <Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
   </View>)}
-  <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، أدلة هندسية مناسبة، واختبارات مستقلة بمراجعة حكام.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
+  <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، وأدلة هندسية مناسبة، واجتياز اختبارات تحقق مستقلة قبل تفعيل أي قرار آلي.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
   <View style={{gap:7}}><Text style={{color:C.muted,fontSize:10,textAlign:'center'}}>NOVA REF · TRUTH IN EVERY DETAIL. FAIRNESS IN EVERY DECISION.</Text><Link href="/(tabs)/case" style={{color:C.mint,textAlign:'center',fontWeight:'900'}}>إضافة فيديو جديد ←</Link></View>
  </ScrollView>;
 }
