@@ -4,7 +4,7 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches: [main, nova-ref-v2-bootstrap, nova-ref-v4-free-first, feat/nova-ref-professional-workspace, feat/nova-ref-guided-incident-review, feat/nova-ref-zero-friction-local-intake, feat/nova-ref-local-only-port-main]
+    branches: [main, nova-ref-v2-bootstrap, nova-ref-v4-free-first, feat/nova-ref-professional-workspace, feat/nova-ref-guided-incident-review, feat/nova-ref-zero-friction-local-intake, feat/nova-ref-local-only-port-main, feat/automatic-local-analysis-foundation, feat/local-video-decode-checkpoints]
   # Validate pull requests targeting any branch in this stacked feature workflow.
   pull_request:
   workflow_dispatch:
