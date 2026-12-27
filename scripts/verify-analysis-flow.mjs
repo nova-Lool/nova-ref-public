@@ -146,7 +146,7 @@ assert.ok(frameDecoder.includes('MAX_FRAME_BYTES') && frameDecoder.includes('MAX
 assert.ok(frameDecoder.includes('nova-ref-decoded-frames') && frameDecoder.includes('context.filesDir'), 'Decoded frames must remain in app-private storage.'); 
 assert.ok(frameDecoder.includes('sha256(jpeg)'), 'Every extracted frame must receive a SHA-256 integrity hash.'); 
 assert.ok(frameDecoder.includes('endOfStream') && frameDecoder.includes('startSequence'), 'Frame decoding must expose completion and resumable sequence metadata.'); 
-assert.ok(!/(fetch\(|\\.upload\(|supabase|gemini)/i.test(frameDecoder), 'Native frame decoding must not access network or remote AI.'); 
+assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(frameDecoder), 'Native frame decoding must not access network or remote AI.'); 
 assert.ok(localVisionApi.includes('export async function decodeLocalVideoFrames'), 'The app must expose a validated PTS frame decoding API.'); 
 
 const decodePipeline = fs.readFileSync('src/evidence/localVideoDecodePipeline.ts', 'utf8');
@@ -154,7 +154,7 @@ assert.ok(decodePipeline.includes('getLocalEvidenceSource') && decodePipeline.in
 assert.ok(decodePipeline.includes('updateLocalAnalysisJob') && decodePipeline.includes('frameSha256: frame.sha256'), 'Every decoded frame must be committed to a resumable integrity checkpoint.');
 assert.ok(decodePipeline.includes('decodeLocalVideoFrames'), 'The local analysis job must invoke the native PTS decoder.');
 assert.ok(decodePipeline.includes('endOfStream') && decodePipeline.includes("state: 'COMPLETED'"), 'The job must complete only after the decoder reports end-of-stream.');
-assert.ok(!/(fetch\(|\\.upload\(|supabase|gemini)/i.test(decodePipeline), 'The decode pipeline must not send evidence to a remote service.');
+assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(decodePipeline), 'The decode pipeline must not send evidence to a remote service.');
 
 const decodedPipelineUi = fs.readFileSync('app/(tabs)/analysis.tsx', 'utf8');
 const resolvedFramesApi = fs.readFileSync('src/vision/localObjectDetection.ts', 'utf8');
