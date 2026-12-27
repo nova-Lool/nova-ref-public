@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nova-ref.invalid/schemas/offside-research-annotation-v1.schema.json",
+  "title": "NOVA REF Offside Research Annotation v1",
+  "description": "Research annotation schema only. Not a referee decision record. Store only footage with documented rights and approved research handling.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sampleId", "rights", "source", "camera", "ballPlayEvent", "observations", "annotation", "review"],
+  "properties": {
+    "schemaVersion": { "const": "nova-ref.offside-research.v1" },
+    "sampleId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,100}$" },
+    "rights": {
+      "type": "object", "additionalProperties": false,
+      "required": ["provider", "licenseReference", "machineLearningTrainingAllowed", "researchUseAllowed", "redistributionAllowed", "reviewedAt"],
+      "properties": {
+        "provider": { "type": "string", "minLength": 1 },
+        "licenseReference": { "type": "string", "minLength": 1 },
+        "machineLearningTrainingAllowed": { "const": true },
+        "researchUseAllowed": { "const": true },
+        "redistributionAllowed": { "type": "boolean" },
+        "consentReference": { "type": ["string", "null"] },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["sourceId", "matchGroupId", "sha256", "durationMs", "width", "height", "frameRateNumerator", "frameRateDenominator", "editedOrReencoded"],
+      "properties": {
+        "sourceId": { "type": "string", "minLength": 1 },
+        "matchGroupId": { "type": "string", "minLength": 1, "description": "Used to keep all clips from the same match in one dataset split." },
+        "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" },
+        "durationMs": { "type": "integer", "minimum": 1 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "frameRateNumerator": { "type": "integer", "minimum": 1 },
+        "frameRateDenominator": { "type": "integer", "minimum": 1 },
+        "editedOrReencoded": { "type": "boolean" },
+        "editNotes": { "type": ["string", "null"] }
+      }
+    },
+    "camera": {
+      "type": "object", "additionalProperties": false,
+      "required": ["viewType", "cameraMotion", "calibrationAvailable", "calibrationMethod"],
+      "properties": {
+        "viewType": { "enum": ["broadcast_wide", "broadcast_tight", "tactical", "goal_line", "mobile", "unknown"] },
+        "cameraMotion": { "enum": ["static", "pan", "tilt", "zoom", "tracking", "mixed", "unknown"] },
+        "calibrationAvailable": { "type": "boolean" },
+        "calibrationMethod": { "type": "string", "minLength": 1 },
+        "calibrationUncertaintyMeters": { "type": ["number", "null"], "minimum": 0 }
+      }
+    },
+    "ballPlayEvent": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "ptsUs", "uncertaintyUs", "annotatorConfidence"],
+      "properties": {
+        "status": { "enum": ["visible_contact", "inferred_contact", "not_visible", "ambiguous"] },
+        "ptsUs": { "type": ["integer", "null"], "minimum": 0 },
+        "uncertaintyUs": { "type": ["integer", "null"], "minimum": 0 },
+        "annotatorConfidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "observations": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["trackId", "role", "ptsUs", "bbox", "visibleBodyRegions", "occlusion", "pitchLongitudinalMeters", "positionUncertaintyMeters"],
+        "properties": {
+          "trackId": { "type": "string", "minLength": 1 },
+          "role": { "enum": ["attacker_candidate", "defender_candidate", "goalkeeper_candidate", "ball", "unknown"] },
+          "ptsUs": { "type": "integer", "minimum": 0 },
+          "bbox": {
+            "type": "array", "minItems": 4, "maxItems": 4,
+            "items": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "visibleBodyRegions": {
+            "type": "array", "uniqueItems": true,
+            "items": { "enum": ["head", "torso", "legs", "feet", "left_arm", "right_arm", "unknown"] }
+          },
+          "occlusion": { "enum": ["none", "partial", "material", "unknown"] },
+          "pitchLongitudinalMeters": { "type": ["number", "null"] },
+          "positionUncertaintyMeters": { "type": ["number", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "annotation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["annotatorId", "protocolVersion", "candidateOutcome", "activeInvolvement", "notes"],
+      "properties": {
+        "annotatorId": { "type": "string", "minLength": 1 },
+        "protocolVersion": { "type": "string", "minLength": 1 },
+        "candidateOutcome": { "enum": ["candidate_offside_position", "no_offside_position", "indeterminate", "not_assessable"] },
+        "activeInvolvement": { "enum": ["yes", "no", "indeterminate", "not_annotated"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "review": {
+      "type": "object", "additionalProperties": false,
+      "required": ["reviewerIds", "adjudicationStatus", "disagreementCode"],
+      "properties": {
+        "reviewerIds": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+        "adjudicationStatus": { "enum": ["pending", "agreed", "adjudicated", "unresolved"] },
+        "disagreementCode": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
