@@ -128,6 +128,12 @@ class NovaRefVisionModule : Module() {
       LocalVideoFrameDecoder.decode(context, videoUri, jobId, startAfterMs, intervalMs, maxFrames, startSequence)
     }
 
+    AsyncFunction("resolveDecodedFrames") { jobId: String, frameFileNames: List<String> ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE")
+      LocalVideoFrameDecoder.resolve(context, jobId, frameFileNames)
+    }
+
     AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String ->
       synchronized(detectorLock) {
         val context = appContext.reactContext
