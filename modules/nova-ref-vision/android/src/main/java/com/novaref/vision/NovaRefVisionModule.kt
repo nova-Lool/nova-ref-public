@@ -134,7 +134,7 @@ class NovaRefVisionModule : Module() {
       LocalVideoFrameDecoder.resolve(context, jobId, frameFileNames)
     }
 
-    AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String ->
+    AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String, rotationDegrees: Int ->
       synchronized(detectorLock) {
         val context = appContext.reactContext
           ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE")
@@ -148,8 +148,17 @@ class NovaRefVisionModule : Module() {
           bounds.outWidth.toLong() * bounds.outHeight.toLong() > 16_000_000L
         ) throw IllegalArgumentException("FRAME_DIMENSIONS_UNSUPPORTED")
         val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        val decodedBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
           ?: throw IllegalArgumentException("FRAME_DECODE_FAILED")
+        if (rotationDegrees !in listOf(0, 90, 180, 270)) {
+          decodedBitmap.recycle()
+          throw IllegalArgumentException("INVALID_FRAME_ROTATION")
+        }
+        val bitmap = if (rotationDegrees == 0) decodedBitmap else {
+          val matrix = android.graphics.Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+          Bitmap.createBitmap(decodedBitmap, 0, 0, decodedBitmap.width, decodedBitmap.height, matrix, true)
+            .also { if (it !== decodedBitmap) decodedBitmap.recycle() }
+        }
         val startedAt = SystemClock.elapsedRealtime()
         var mpImage: MPImage? = null
         try {
