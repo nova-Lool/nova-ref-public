@@ -100,7 +100,6 @@ export default function AnalysisRoomScreen(){
   modelMatchesIncidentType:false,
   modelCalibrationPassed:false,
   humanReviewAvailable:false,
-  ...(incidentType==='OFFSIDE'?{offside:{cameraCalibrationVerified:false,pitchPlaneMappingVerified:false,ballContactMomentVerified:false,secondLastOpponentContextVerified:false,relevantBodyPartsVisible:false,measurementUncertaintyWithinTolerance:false}}:{}),
  }):null;
  const readinessView=describeDecisionReadiness(readiness);
  const integrityStatus=integrity===true?'passed':integrity===false?'failed':audit==='running'&&pipelinePhase==='verifying'?'running':'pending';
@@ -178,16 +177,7 @@ export default function AnalysisRoomScreen(){
     modelMatchesIncidentType:false,
     modelCalibrationPassed:false,
     humanReviewAvailable:true,
-    ...(incidentType==='OFFSIDE'?{offside:{
-     cameraCalibrationVerified:false,
-     pitchPlaneMappingVerified:false,
-     ballContactMomentVerified:false,
-     secondLastOpponentContextVerified:false,
-     relevantBodyPartsVisible:false,
-     measurementUncertaintyWithinTolerance:false,
-    }}:{}),
-   });
-   const incidentReview={
+    humanReviewAvailable:false,
     incidentType,
     readinessStatus:incidentReviewResult.status,
     reasons:[...incidentReviewResult.reasons],
