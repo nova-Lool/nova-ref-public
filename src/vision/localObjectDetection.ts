@@ -11,6 +11,17 @@ export type LocalVisionStatus = {
   refereeDecisionModel: false;
 };
 
+export type LocalVideoProbe = {
+  status: 'PROBED';
+  durationMs: number;
+  width: number;
+  height: number;
+  rotationDegrees: number;
+  captureFrameRate: number | null;
+  timestampSource: 'ANDROID_MEDIA_METADATA_RETRIEVER';
+  analysisScope: 'METADATA_PREFLIGHT_ONLY';
+};
+
 export type LocalObjectDetection = {
   label: string;
   score: number;
@@ -36,6 +47,7 @@ export type LocalFrameDetectionResult = {
 
 type NativeVisionModule = {
   getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
+  probeVideo(uri: string): Promise<LocalVideoProbe>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
 };
 
@@ -77,6 +89,28 @@ export async function getLocalVisionStatus(): Promise<LocalVisionStatus> {
       refereeDecisionModel: false,
     };
   }
+}
+
+/**
+ * Read container/video metadata locally before frame decoding. Only file:// and
+ * content:// inputs are accepted; this function never uploads or fetches media.
+ */
+export async function probeLocalVideo(uri: string): Promise<LocalVideoProbe> {
+  if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
+  if (!uri.startsWith('file://') && !uri.startsWith('content://')) {
+    throw new Error('UNSUPPORTED_VIDEO_URI');
+  }
+  const result = await nativeVision().probeVideo(uri);
+  if (
+    result.status !== 'PROBED' ||
+    !Number.isFinite(result.durationMs) || result.durationMs <= 0 ||
+    !Number.isInteger(result.width) || result.width <= 0 ||
+    !Number.isInteger(result.height) || result.height <= 0 ||
+    !Number.isInteger(result.rotationDegrees) ||
+    result.timestampSource !== 'ANDROID_MEDIA_METADATA_RETRIEVER' ||
+    result.analysisScope !== 'METADATA_PREFLIGHT_ONLY'
+  ) throw new Error('VIDEO_PROBE_RESULT_INVALID');
+  return result;
 }
 
 export async function detectLocalFrame(
