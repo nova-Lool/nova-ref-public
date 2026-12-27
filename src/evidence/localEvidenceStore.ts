@@ -337,7 +337,7 @@ export async function getLocalEvidenceSource(id: string): Promise<{
   sizeBytes: number;
   durationMs: number | null;
 }> {
-  validateEvidenceId(id);
+  if (!/^case-[a-z0-9-]+$/.test(id)) throw new Error('INVALID_LOCAL_EVIDENCE_ID');
   const folder = caseDirectory(id);
   const manifestFile = new File(folder, MANIFEST_NAME);
   if (!folder.exists || !manifestFile.exists) throw new Error('LOCAL_EVIDENCE_NOT_FOUND');
