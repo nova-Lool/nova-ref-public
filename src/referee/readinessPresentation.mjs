@@ -24,8 +24,8 @@ const STATUS_COPY = Object.freeze({
     tone: 'warning',
   },
   REVIEW_READY: {
-    labelAr: 'الأدلة جاهزة للمراجعة البشرية فقط',
-    explanationAr: 'اجتازت حزمة الأدلة بوابة الجاهزية، لكن هذا ليس قرارًا تحكيميًا ولا يسمح بإصدار حكم آلي.',
+    labelAr: 'اكتمل فحص الأدلة الأولي فقط',
+    explanationAr: 'اجتازت حزمة الأدلة الفحوص التقنية الأولية، لكن ذلك لا يثبت الواقعة ولا يسمح بإصدار قرار تحكيمي.',
     tone: 'success',
   },
 });
@@ -43,7 +43,6 @@ const REQUIREMENTS = Object.freeze({
   'visible relevant attacker body parts': 'ظهور أجزاء جسم المهاجم ذات الصلة',
   'measurement uncertainty within validated tolerance': 'قياس عدم اليقين ضمن هامش معتمد',
   'quantified position uncertainty within the permitted tolerance': 'قياس عدم يقين الموضع ضمن الحد المسموح',
-  'qualified human review': 'توفر مراجعة بشرية مؤهلة',
   incidentType: 'نوع الواقعة غير معروف أو غير مدعوم',
 });
 
@@ -54,8 +53,7 @@ const REASONS = Object.freeze({
   OFFSIDE_GEOMETRY_REQUIREMENTS_NOT_MET: 'متطلبات هندسة التسلل أو قياس عدم اليقين لم تكتمل.',
   'ONLY_ONE_VIEW_AVAILABLE; PARALLAX_OR_OCCLUSION_MAY_REMAIN': 'تتوفر زاوية واحدة فقط؛ قد يؤثر اختلاف المنظور أو الحجب على التقييم.',
   NO_VALIDATED_INCIDENT_SPECIFIC_MODEL_AVAILABLE: 'لا يتوفر نموذج متخصص معتمد ومطابق لنوع الواقعة.',
-  HUMAN_REVIEW_REQUIRED: 'تظل المراجعة البشرية المؤهلة مطلوبة.',
-  EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY: 'حزمة الأدلة جاهزة للمراجعة البشرية فقط، وليست لحكم آلي.',
+  EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY: 'اجتازت حزمة الأدلة الفحوص التقنية الأولية فقط، وليست حكمًا تحكيميًا.',
 });
 
 export function describeDecisionReadiness(readiness) {
