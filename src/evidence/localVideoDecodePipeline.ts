@@ -96,6 +96,21 @@ export async function decodeNextLocalEvidenceBatch(
     job.nextSequence,
   );
 
+  // A non-terminal batch must make measurable progress. Otherwise the next
+  // invocation would seek from the same persisted PTS and repeat the same work.
+  if (batch.frames.length === 0 && !batch.endOfStream) {
+    if (job.state === 'DECODING') {
+      job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'SCANNING' });
+    }
+    if (job.state === 'SCANNING') {
+      job = await updateLocalAnalysisJob(job.id, job.revision, {
+        state: 'INSUFFICIENT_EVIDENCE',
+        failureCode: 'LOCAL_VIDEO_DECODE_NO_PROGRESS',
+      });
+    }
+    throw new Error('LOCAL_VIDEO_DECODE_NO_PROGRESS');
+  }
+
   for (const frame of batch.frames) {
     job = await updateLocalAnalysisJob(job.id, job.revision, {
       checkpoint: {
