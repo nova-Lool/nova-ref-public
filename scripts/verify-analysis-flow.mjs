@@ -131,7 +131,7 @@ assert.ok(localJobs.includes('listRecoverableLocalAnalysisJobs'), 'Interrupted l
 assert.ok(localJobs.includes('LOCAL_JOB_REVISION_CONFLICT'), 'Concurrent or stale checkpoint writes must be rejected.');
 assert.ok(localJobs.includes('MAX_CHECKPOINTS = 500'), 'Checkpoint storage must have an explicit bounded limit.');
 assert.ok(localJobs.includes('LOCAL_JOB_CHECKPOINT_OUT_OF_ORDER'), 'Out-of-order or out-of-range checkpoints must be rejected.');
-assert.ok(!/(fetch\\(|\\.upload\\(|supabase|gemini)/i.test(localJobs), 'Local job persistence must not use network or remote AI.');
+assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(localJobs), 'Local job persistence must not use network or remote AI.');
 assert.ok(evidenceStore.includes('export async function getLocalEvidenceSource'), 'Analysis jobs must resolve the verified private source video.');
 assert.ok(evidenceStore.includes('LOCAL_EVIDENCE_SOURCE_INTEGRITY_FAILED'), 'Source resolution must re-check the video SHA-256 before processing.');
 console.log('NOVA REF resumable local job and private source guards: PASS');
