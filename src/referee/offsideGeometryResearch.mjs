@@ -29,13 +29,16 @@ export function compareOffsidePositionGeometry(input) {
   // Increasing coordinates point toward the opponents' goal line.
   // The reference is the nearer-to-goal of the ball and second-last opponent.
   const reference = Math.min(input.ballLongitudinalMeters, input.secondLastOpponentLongitudinalMeters);
-  const referenceUncertainty = input.ballLongitudinalMeters < input.secondLastOpponentLongitudinalMeters
-    ? input.ballUncertaintyMeters
-    : input.opponentUncertaintyMeters;
+  // The nearer-to-goal reference can switch between ball/opponent within uncertainty.
+  // Propagate the interval through min() rather than selecting only the nominal winner.
+  const ballMin = input.ballLongitudinalMeters - input.ballUncertaintyMeters;
+  const ballMax = input.ballLongitudinalMeters + input.ballUncertaintyMeters;
+  const opponentMin = input.secondLastOpponentLongitudinalMeters - input.opponentUncertaintyMeters;
+  const opponentMax = input.secondLastOpponentLongitudinalMeters + input.opponentUncertaintyMeters;
   const attackerMin = input.attackerLongitudinalMeters - input.attackerUncertaintyMeters;
   const attackerMax = input.attackerLongitudinalMeters + input.attackerUncertaintyMeters;
-  const referenceMin = reference - referenceUncertainty;
-  const referenceMax = reference + referenceUncertainty;
+  const referenceMin = Math.min(ballMin, opponentMin);
+  const referenceMax = Math.min(ballMax, opponentMax);
 
   if (attackerMin > referenceMax) {
     return Object.freeze({
