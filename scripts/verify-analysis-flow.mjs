@@ -11,6 +11,9 @@ const privacyMigration = fs.readFileSync('supabase/migrations/20261224000100_nov
 const report = fs.readFileSync('app/(tabs)/report.tsx', 'utf8');
 const truthRoom = fs.readFileSync('app/(tabs)/truth-room.tsx', 'utf8');
 const home = fs.readFileSync('app/(tabs)/index.tsx', 'utf8');
+const nativeVision = fs.readFileSync('modules/nova-ref-vision/android/src/main/java/com/novaref/vision/NovaRefVisionModule.kt', 'utf8');
+const localVisionApi = fs.readFileSync('src/vision/localObjectDetection.ts', 'utf8');
+
 
 // Intake must keep all selected media on-device.
 assert.ok(!intake.includes("from '@/lib/supabase'"), 'Video intake must not import Supabase.');
@@ -110,4 +113,12 @@ assert.ok(!/(from\s+['"]@\/lib\/supabase|supabase\.(from|functions)|functions\.i
 
 const tabs = fs.readFileSync('app/(tabs)/_layout.tsx', 'utf8');
 assert.ok(tabs.includes("{ name: 'analysis'") || tabs.includes('name="analysis"'), 'Analysis tab must be registered in the tab route list.');
+
+assert.ok(nativeVision.includes('AsyncFunction("probeVideo")'), 'Android must expose a local video metadata probe before frame decoding.');
+assert.ok(nativeVision.includes('UNSUPPORTED_VIDEO_URI'), 'Native video probing must reject non-local URI schemes.');
+assert.ok(nativeVision.includes('METADATA_KEY_DURATION') && nativeVision.includes('METADATA_KEY_VIDEO_WIDTH') && nativeVision.includes('METADATA_KEY_VIDEO_HEIGHT'), 'Native probe must read duration and dimensions from Android media metadata.');
+assert.ok(nativeVision.includes('METADATA_PREFLIGHT_ONLY'), 'Metadata probing must not be represented as incident analysis.');
+assert.ok(localVisionApi.includes('export async function probeLocalVideo'), 'The app must expose a typed local video probe.');
+assert.ok(localVisionApi.includes("uri.startsWith('file://')") && localVisionApi.includes("uri.startsWith('content://')"), 'The JS probe must accept only local file/content URIs.');
+assert.ok(localVisionApi.includes('VIDEO_PROBE_RESULT_INVALID'), 'Untrusted native probe output must be validated.');
 console.log('NOVA REF local-only analysis and privacy guardrails: PASS');
