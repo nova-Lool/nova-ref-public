@@ -2,7 +2,7 @@ name: NOVA REF Android DEBUG only (not for release installation)
 
 on:
   push:
-    branches: [migration/v5-local-evidence, feat/nova-ref-professional-workspace, feat/automatic-local-analysis-foundation]
+    branches: [migration/v5-local-evidence, feat/nova-ref-professional-workspace, feat/automatic-local-analysis-foundation, feat/local-video-decode-checkpoints]
   workflow_dispatch:
 
 permissions:
