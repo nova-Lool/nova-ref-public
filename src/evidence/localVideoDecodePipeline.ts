@@ -1,0 +1,131 @@
+import { getLocalEvidenceSource } from './localEvidenceStore';
+import {
+  createLocalAnalysisJob,
+  getLocalAnalysisJob,
+  updateLocalAnalysisJob,
+  type LocalAnalysisJob,
+} from './localAnalysisJobStore';
+import { decodeLocalVideoFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
+
+export type LocalVideoDecodeProgress = {
+  job: LocalAnalysisJob;
+  decodedThisBatch: number;
+  endOfStream: boolean;
+  elapsedMs: number;
+  rotationDegrees: number;
+  frames: LocalDecodedVideoFrame[];
+};
+
+/**
+ * Decode one bounded batch from a verified local evidence source.
+ * The caller may invoke this again to continue from the last persisted PTS.
+ * No source video or decoded frame is sent to a remote service.
+ */
+export async function decodeNextLocalEvidenceBatch(
+  evidenceId: string,
+  options: { intervalMs?: number; maxFrames?: number } = {},
+): Promise<LocalVideoDecodeProgress> {
+  const requestedMaxFrames = options.maxFrames ?? 500;
+  if (!Number.isInteger(requestedMaxFrames) || requestedMaxFrames < 1 || requestedMaxFrames > 500) {
+    throw new Error('INVALID_FRAME_BATCH_SIZE');
+  }
+  if (options.intervalMs !== undefined && (!Number.isInteger(options.intervalMs) || options.intervalMs < 100 || options.intervalMs > 60_000)) {
+    throw new Error('INVALID_FRAME_INTERVAL');
+  }
+  const source = await getLocalEvidenceSource(evidenceId);
+  const probe = await probeLocalVideo(source.uri);
+  // Keep the coarse pass bounded to at most ~450 frames while spanning the full duration.
+  // Short clips retain a 2 fps sampling floor; longer clips use a wider interval.
+  const intervalMs = options.intervalMs ?? Math.max(500, Math.ceil(probe.durationMs / 450));
+  const jobId = `job-${evidenceId}`;
+  let job = await getLocalAnalysisJob(jobId);
+
+  if (!job) {
+    job = await createLocalAnalysisJob({
+      evidenceId,
+      sourceVideoSha256: source.sha256,
+      durationMs: probe.durationMs,
+    });
+  }
+  if (job.sourceVideoSha256.toLowerCase() !== source.sha256.toLowerCase()) {
+    throw new Error('LOCAL_ANALYSIS_SOURCE_HASH_CHANGED');
+  }
+  if (job.coverage.totalDurationMs !== probe.durationMs) {
+    throw new Error('LOCAL_ANALYSIS_SOURCE_METADATA_CHANGED');
+  }
+  if (['COMPLETED', 'INSUFFICIENT_EVIDENCE'].includes(job.state)) {
+    const verifiedFiles = await resolveLocalDecodedFrames(
+      job.id,
+      job.checkpoints.map((checkpoint) => checkpoint.frameFileName),
+      job.checkpoints.map((checkpoint) => checkpoint.frameSha256),
+    );
+    const frames: LocalDecodedVideoFrame[] = job.checkpoints.map((checkpoint, index) => ({
+      sequence: checkpoint.sequence,
+      timestampUs: Math.round(checkpoint.timestampMs * 1000),
+      timestampMs: checkpoint.timestampMs,
+      requestedTimestampMs: checkpoint.requestedTimestampMs,
+      frameFileName: checkpoint.frameFileName,
+      uri: verifiedFiles[index].uri,
+      sha256: verifiedFiles[index].sha256,
+      width: verifiedFiles[index].width,
+      height: verifiedFiles[index].height,
+      rotationDegrees: probe.rotationDegrees,
+    }));
+    return { job, decodedThisBatch: 0, endOfStream: true, elapsedMs: 0, rotationDegrees: probe.rotationDegrees, frames };
+  }
+  if (['FAILED', 'CANCELLED'].includes(job.state)) {
+    throw new Error('LOCAL_ANALYSIS_JOB_TERMINAL');
+  }
+
+  if (job.state === 'QUEUED') {
+    job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'VALIDATING' });
+  }
+  if (job.state === 'VALIDATING' || job.state === 'PAUSED') {
+    job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'DECODING' });
+  }
+
+  const remainingCheckpoints = 500 - job.checkpoints.length;
+  if (remainingCheckpoints <= 0) throw new Error('LOCAL_ANALYSIS_CHECKPOINT_LIMIT_REACHED');
+  const maxFrames = Math.min(requestedMaxFrames, remainingCheckpoints);
+  const batch = await decodeLocalVideoFrames(
+    source.uri,
+    job.id,
+    Math.floor(job.coverage.requestedThroughMs),
+    intervalMs,
+    maxFrames,
+    job.nextSequence,
+  );
+
+  for (const frame of batch.frames) {
+    job = await updateLocalAnalysisJob(job.id, job.revision, {
+      checkpoint: {
+        sequence: frame.sequence,
+        timestampMs: frame.timestampMs,
+        requestedTimestampMs: frame.requestedTimestampMs,
+        frameFileName: frame.frameFileName,
+        frameSha256: frame.sha256,
+      },
+    });
+  }
+
+  if (batch.endOfStream) {
+    if (job.state === 'DECODING') {
+      job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'SCANNING' });
+    }
+    if (job.state === 'SCANNING') {
+      job = await updateLocalAnalysisJob(job.id, job.revision, {
+        state: job.checkpoints.length > 0 ? 'COMPLETED' : 'INSUFFICIENT_EVIDENCE',
+        failureCode: job.checkpoints.length > 0 ? null : 'NO_DECODABLE_VIDEO_FRAMES',
+      });
+    }
+  }
+
+  return {
+    job,
+    decodedThisBatch: batch.decodedFrameCount,
+    endOfStream: batch.endOfStream,
+    elapsedMs: batch.elapsedMs,
+    rotationDegrees: batch.rotationDegrees,
+    frames: batch.frames,
+  };
+}

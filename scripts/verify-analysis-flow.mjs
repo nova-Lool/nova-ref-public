@@ -11,6 +11,9 @@ const privacyMigration = fs.readFileSync('supabase/migrations/20261224000100_nov
 const report = fs.readFileSync('app/(tabs)/report.tsx', 'utf8');
 const truthRoom = fs.readFileSync('app/(tabs)/truth-room.tsx', 'utf8');
 const home = fs.readFileSync('app/(tabs)/index.tsx', 'utf8');
+const nativeVision = fs.readFileSync('modules/nova-ref-vision/android/src/main/java/com/novaref/vision/NovaRefVisionModule.kt', 'utf8');
+const localVisionApi = fs.readFileSync('src/vision/localObjectDetection.ts', 'utf8');
+
 
 // Intake must keep all selected media on-device.
 assert.ok(!intake.includes("from '@/lib/supabase'"), 'Video intake must not import Supabase.');
@@ -57,10 +60,10 @@ assert.ok(localRoom.includes('if(visionBusy)return'), 'Evidence selection must b
 assert.ok(localRoom.includes('cancelRequestedRef'), 'Local analysis must expose a safe cancellation signal.');
 assert.ok(localRoom.includes('ANALYSIS_CANCELLED_BY_USER'), 'Cancellation must be checked between local inference operations.');
 assert.ok(localRoom.includes('لم يتم حفظ نتيجة جزئية على أنها مكتملة'), 'Cancelled analysis must not be represented as a completed saved result.');
-assert.ok(localRoom.includes("type PipelinePhase='idle'|'verifying'|'detecting'|'tracking'|'saving'"), 'Analysis progress must expose explicit pipeline phases.');
+assert.ok(localRoom.includes("type PipelinePhase='idle'|'verifying'|'decoding'|'detecting'|'tracking'|'saving'"), 'Analysis progress must expose explicit pipeline phases.');
 assert.ok(localRoom.includes("setPipelinePhase('saving')"), 'The UI must distinguish the final local save phase.');
 assert.ok(localRoom.includes("pipelinePhase!=='saving'"), 'Cancellation must be disabled while a record is being committed.');
-assert.ok(localRoom.includes('المرحلة 1/4') && localRoom.includes('المرحلة 4/4'), 'Users must see which analysis phase is running.');
+assert.ok(localRoom.includes('المرحلة 1/5') && localRoom.includes('المرحلة 5/5'), 'Users must see which analysis phase is running.');
 assert.ok(localRoom.includes('التحقق من سلامته يظهر في المرحلة التالية'), 'Metadata presence must not be mislabeled as verified integrity.');
 
 
@@ -110,4 +113,59 @@ assert.ok(!/(from\s+['"]@\/lib\/supabase|supabase\.(from|functions)|functions\.i
 
 const tabs = fs.readFileSync('app/(tabs)/_layout.tsx', 'utf8');
 assert.ok(tabs.includes("{ name: 'analysis'") || tabs.includes('name="analysis"'), 'Analysis tab must be registered in the tab route list.');
+
+assert.ok(nativeVision.includes('AsyncFunction("decodeVideoFrames")'), 'Android must expose local MediaCodec frame decoding.');
+assert.ok(nativeVision.includes('AsyncFunction("probeVideo")'), 'Android must expose a local video metadata probe before frame decoding.');
+assert.ok(nativeVision.includes('UNSUPPORTED_VIDEO_URI'), 'Native video probing must reject non-local URI schemes.');
+assert.ok(nativeVision.includes('METADATA_KEY_DURATION') && nativeVision.includes('METADATA_KEY_VIDEO_WIDTH') && nativeVision.includes('METADATA_KEY_VIDEO_HEIGHT'), 'Native probe must read duration and dimensions from Android media metadata.');
+assert.ok(nativeVision.includes('METADATA_PREFLIGHT_ONLY'), 'Metadata probing must not be represented as incident analysis.');
+assert.ok(localVisionApi.includes('export async function probeLocalVideo'), 'The app must expose a typed local video probe.');
+assert.ok(localVisionApi.includes("uri.startsWith('file://')") && localVisionApi.includes("uri.startsWith('content://')"), 'The JS probe must accept only local file/content URIs.');
+assert.ok(localVisionApi.includes('VIDEO_PROBE_RESULT_INVALID'), 'Untrusted native probe output must be validated.');
 console.log('NOVA REF local-only analysis and privacy guardrails: PASS');
+
+
+// Resumable local job state is durable, revision-checked, and bounded.
+const localJobs = fs.readFileSync('src/evidence/localAnalysisJobStore.ts', 'utf8');
+assert.ok(localJobs.includes("new Directory(Paths.document, ROOT_NAME)"), 'Analysis jobs must persist in the private app document directory.');
+assert.ok(localJobs.includes('listRecoverableLocalAnalysisJobs'), 'Interrupted local jobs must be discoverable for recovery.');
+assert.ok(localJobs.includes('LOCAL_JOB_REVISION_CONFLICT'), 'Concurrent or stale checkpoint writes must be rejected.');
+assert.ok(localJobs.includes('MAX_CHECKPOINTS = 500'), 'Checkpoint storage must have an explicit bounded limit.');
+assert.ok(localJobs.includes('LOCAL_JOB_CHECKPOINT_OUT_OF_ORDER'), 'Out-of-order or out-of-range checkpoints must be rejected.');
+assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(localJobs), 'Local job persistence must not use network or remote AI.');
+assert.ok(evidenceStore.includes('export async function getLocalEvidenceSource'), 'Analysis jobs must resolve the verified private source video.');
+assert.ok(evidenceStore.includes('LOCAL_EVIDENCE_SOURCE_INTEGRITY_FAILED'), 'Source resolution must re-check the video SHA-256 before processing.');
+console.log('NOVA REF resumable local job and private source guards: PASS');
+
+
+// MediaCodec frame decoding must be local, PTS-based, bounded, and integrity-addressable.
+const frameDecoder = fs.readFileSync('modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt', 'utf8');
+assert.ok(frameDecoder.includes('MediaExtractor()') && frameDecoder.includes('MediaCodec.createDecoderByType'), 'Video frames must be decoded by Android media codecs.'); 
+assert.ok(frameDecoder.includes('MediaCodec.BufferInfo()') && frameDecoder.includes('presentationTimeUs'), 'Frame timestamps must come from decoder presentation timestamps.'); 
+assert.ok(frameDecoder.includes('ImageReader.newInstance') && frameDecoder.includes('YUV_420_888'), 'Decoded frames must use a bounded native image surface.'); 
+assert.ok(frameDecoder.includes('MAX_FRAME_BYTES') && frameDecoder.includes('MAX_FRAME_PIXELS'), 'Decoded frames must have explicit memory and size limits.'); 
+assert.ok(frameDecoder.includes('nova-ref-decoded-frames') && frameDecoder.includes('context.filesDir'), 'Decoded frames must remain in app-private storage.'); 
+assert.ok(frameDecoder.includes('sha256(jpeg)'), 'Every extracted frame must receive a SHA-256 integrity hash.');
+assert.ok(frameDecoder.includes('val shouldCapture = !isEos && ptsUs >= nextTargetUs'), 'Surface-output decoding must not rely on BufferInfo.size, which can be zero for rendered frames.'); 
+assert.ok(frameDecoder.includes('endOfStream') && frameDecoder.includes('startSequence'), 'Frame decoding must expose completion and resumable sequence metadata.'); 
+assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(frameDecoder), 'Native frame decoding must not access network or remote AI.'); 
+assert.ok(localVisionApi.includes('export async function decodeLocalVideoFrames'), 'The app must expose a validated PTS frame decoding API.'); 
+
+const decodePipeline = fs.readFileSync('src/evidence/localVideoDecodePipeline.ts', 'utf8');
+assert.ok(decodePipeline.includes('getLocalEvidenceSource') && decodePipeline.includes('source.sha256'), 'The decode pipeline must resolve and verify the local source video first.');
+assert.ok(decodePipeline.includes('updateLocalAnalysisJob') && decodePipeline.includes('frameSha256: frame.sha256'), 'Every decoded frame must be committed to a resumable integrity checkpoint.');
+assert.ok(decodePipeline.includes('decodeLocalVideoFrames'), 'The local analysis job must invoke the native PTS decoder.');
+assert.ok(decodePipeline.includes('resolveLocalDecodedFrames') && decodePipeline.includes('job.checkpoints.map((checkpoint) => checkpoint.frameSha256)'), 'Completed jobs must restore and hash-verify persisted frames for safe analysis retry.');
+assert.ok(decodePipeline.includes('if (batch.endOfStream)') && decodePipeline.includes("? 'COMPLETED' : 'INSUFFICIENT_EVIDENCE'"), 'The job must complete only after end-of-stream and must abstain when no frames decode.');
+assert.ok(!/(fetch\(|\.upload\(|supabase|gemini)/i.test(decodePipeline), 'The decode pipeline must not send evidence to a remote service.');
+
+const decodedPipelineUi = fs.readFileSync('app/(tabs)/analysis.tsx', 'utf8');
+const resolvedFramesApi = fs.readFileSync('src/vision/localObjectDetection.ts', 'utf8');
+const persistedFrameResolver = fs.readFileSync('modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt', 'utf8');
+assert.ok(decodedPipelineUi.includes('decodeNextLocalEvidenceBatch'), 'Analysis Room must decode the original local video before frame inference.');
+assert.ok(decodedPipelineUi.includes("pipelinePhase==='decoding'"), 'Analysis Room must show a dedicated local video decoding phase.');
+assert.ok(decodedPipelineUi.includes('LOCAL_VIDEO_DECODE_INCOMPLETE'), 'Partial decode batches must not be accepted as a complete scan.');
+assert.ok(resolvedFramesApi.includes('resolveLocalDecodedFrames'), 'Previously decoded frames must be resolved through a verified local API.');
+assert.ok(persistedFrameResolver.includes('fun resolve(') && persistedFrameResolver.includes('sha256(bytes)'), 'Persisted decoded frames must be re-read and hash-verified before reuse.');
+
+assert.ok(nativeVision.includes('rotationDegrees: Int') && nativeVision.includes('Matrix().apply'), 'Frame inference must honor video display rotation.');
