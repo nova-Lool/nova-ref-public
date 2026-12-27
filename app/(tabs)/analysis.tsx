@@ -176,8 +176,9 @@ export default function AnalysisRoomScreen(){
     specializedModelValidated:false,
     modelMatchesIncidentType:false,
     modelCalibrationPassed:false,
-    humanReviewAvailable:true,
     humanReviewAvailable:false,
+   });
+   const incidentReview={
     incidentType,
     readinessStatus:incidentReviewResult.status,
     reasons:[...incidentReviewResult.reasons],
