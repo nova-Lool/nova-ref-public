@@ -5,7 +5,7 @@ import {
   updateLocalAnalysisJob,
   type LocalAnalysisJob,
 } from './localAnalysisJobStore';
-import { decodeLocalVideoFrames, probeLocalVideo } from '../vision/localObjectDetection';
+import { decodeLocalVideoFrames, probeLocalVideo, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -13,6 +13,7 @@ export type LocalVideoDecodeProgress = {
   endOfStream: boolean;
   elapsedMs: number;
   rotationDegrees: number;
+  frames: LocalDecodedVideoFrame[];
 };
 
 /**
@@ -24,17 +25,18 @@ export async function decodeNextLocalEvidenceBatch(
   evidenceId: string,
   options: { intervalMs?: number; maxFrames?: number } = {},
 ): Promise<LocalVideoDecodeProgress> {
-  const intervalMs = options.intervalMs ?? 500;
-  const requestedMaxFrames = options.maxFrames ?? 120;
-  if (!Number.isInteger(intervalMs) || intervalMs < 100 || intervalMs > 60_000) {
-    throw new Error('INVALID_FRAME_INTERVAL');
-  }
-  if (!Number.isInteger(requestedMaxFrames) || requestedMaxFrames < 1 || requestedMaxFrames > 120) {
+  const requestedMaxFrames = options.maxFrames ?? 500;
+  if (!Number.isInteger(requestedMaxFrames) || requestedMaxFrames < 1 || requestedMaxFrames > 500) {
     throw new Error('INVALID_FRAME_BATCH_SIZE');
   }
-
+  if (options.intervalMs !== undefined && (!Number.isInteger(options.intervalMs) || options.intervalMs < 100 || options.intervalMs > 60_000)) {
+    throw new Error('INVALID_FRAME_INTERVAL');
+  }
   const source = await getLocalEvidenceSource(evidenceId);
   const probe = await probeLocalVideo(source.uri);
+  // Keep the coarse pass bounded to at most ~450 frames while spanning the full duration.
+  // Short clips retain a 2 fps sampling floor; longer clips use a wider interval.
+  const intervalMs = options.intervalMs ?? Math.max(500, Math.ceil(probe.durationMs / 450));
   const jobId = `job-${evidenceId}`;
   let job = await getLocalAnalysisJob(jobId);
 
@@ -52,7 +54,7 @@ export async function decodeNextLocalEvidenceBatch(
     throw new Error('LOCAL_ANALYSIS_SOURCE_METADATA_CHANGED');
   }
   if (['COMPLETED', 'INSUFFICIENT_EVIDENCE'].includes(job.state)) {
-    return { job, decodedThisBatch: 0, endOfStream: true, elapsedMs: 0, rotationDegrees: probe.rotationDegrees };
+    return { job, decodedThisBatch: 0, endOfStream: true, elapsedMs: 0, rotationDegrees: probe.rotationDegrees, frames: [] };
   }
   if (['FAILED', 'CANCELLED'].includes(job.state)) {
     throw new Error('LOCAL_ANALYSIS_JOB_TERMINAL');
@@ -104,5 +106,6 @@ export async function decodeNextLocalEvidenceBatch(
     endOfStream: batch.endOfStream,
     elapsedMs: batch.elapsedMs,
     rotationDegrees: batch.rotationDegrees,
+    frames: batch.frames,
   };
 }
