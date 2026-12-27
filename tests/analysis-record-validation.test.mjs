@@ -172,7 +172,7 @@ test('rejects unknown incident types and readiness statuses in saved snapshots',
     missingEvidence: [],
     decision: 'NO_AUTOMATED_REFEREE_VERDICT',
     verdictPermitted: false,
-    humanReviewRequired: true,
+    humanReviewRequired: false,
     evaluatedAt: '2026-12-26T12:00:00.000Z',
   };
   assert.equal(validateStoredAnalysisRecord(record, 'analysis-123-abc.json').error, 'INVALID_STORED_INCIDENT_REVIEW');
