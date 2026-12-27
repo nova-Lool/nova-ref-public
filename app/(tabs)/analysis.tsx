@@ -317,7 +317,7 @@ export default function AnalysisRoomScreen(){
     <Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>تعذر إكمال المحاولة / ANALYSIS ATTEMPT NEEDS RETRY</Text>
     <Text accessibilityLiveRegion="polite" style={{color:C.white,fontSize:11,lineHeight:18}}>{error}</Text>
     {failedPhase?<Text style={{color:C.muted,fontSize:9}}>توقفت المحاولة عند: {failedPhase==='verifying'?'التحقق من سلامة الأدلة':failedPhase==='decoding'?'فك إطارات الفيديو محليًا':failedPhase==='detecting'?'الرصد المحلي للإطارات':failedPhase==='tracking'?'تنظيم الرصد الزمني':'حفظ سجل التحليل'}.</Text>:null}
-    <TouchableOpacity accessibilityRole="button" disabled={!modelStatus?.modelAvailable||visionBusy||current.frames.length===0} onPress={()=>void runPipelineRef.current()} style={{backgroundColor:'#6A4A25',borderRadius:10,padding:12,alignItems:'center',opacity:!modelStatus?.modelAvailable||visionBusy||current.frames.length===0?0.5:1}}>
+    <TouchableOpacity accessibilityRole="button" disabled={!modelStatus?.modelAvailable||visionBusy} onPress={()=>void runPipelineRef.current()} style={{backgroundColor:'#6A4A25',borderRadius:10,padding:12,alignItems:'center',opacity:!modelStatus?.modelAvailable||visionBusy?0.5:1}}>
      <Text style={{color:C.white,fontWeight:'900'}}>إعادة المحاولة من البداية / RETRY SAFELY</Text>
     </TouchableOpacity>
     <Text style={{color:C.muted,fontSize:9}}>تبدأ المحاولة من فحص SHA-256 مجددًا ولا تستكمل إطارًا جزئيًا باعتباره نتيجة مكتملة.</Text>
@@ -329,7 +329,7 @@ export default function AnalysisRoomScreen(){
    <Text style={{color:C.white,fontSize:18,fontWeight:'900'}}>رصد اللاعبين والكرة</Text>
    <Text style={{color:C.muted,fontSize:11,lineHeight:19}}>النموذج الحالي EfficientDet-Lite0 (COCO) يرصد عناصر عامة مثل person وsports ball. لا يتعرف على المخالفات ولا يقرر التسلل أو صحة الهدف.</Text>
    <Text style={{color:modelStatus?.modelAvailable?C.mint:C.amber,fontSize:11,fontWeight:'900'}}>{modelStatus?.modelAvailable?'MODEL READY · ANDROID LOCAL':'MODEL NOT READY · '+(modelStatus?.status??'CHECKING')}</Text>{modelStatus?.modelError?<Text selectable style={{color:C.amber,fontSize:10,lineHeight:16}}>تفاصيل الخطأ الأصلي: {modelStatus.modelError}</Text>:null}
-   <TouchableOpacity disabled={!modelStatus?.modelAvailable||visionBusy||audit==='running'||current.frames.length===0} onPress={()=>void runAutomaticLocalPipeline()} style={{backgroundColor:modelStatus?.modelAvailable?'#1D4C50':'#263348',borderRadius:12,padding:14,alignItems:'center',opacity:visionBusy||audit==='running'||!modelStatus?.modelAvailable?0.55:1}}>
+   <TouchableOpacity disabled={!modelStatus?.modelAvailable||visionBusy||audit==='running'} onPress={()=>void runAutomaticLocalPipeline()} style={{backgroundColor:modelStatus?.modelAvailable?'#1D4C50':'#263348',borderRadius:12,padding:14,alignItems:'center',opacity:visionBusy||audit==='running'||!modelStatus?.modelAvailable?0.55:1}}>
     <Text style={{color:C.white,fontWeight:'900'}}>{visionBusy?('جارٍ الفحص والرصد '+visionProgress+'/'+current.frames.length+'…'):'ابدأ التحليل المحلي التلقائي / RUN LOCAL ANALYSIS'}</Text>
    </TouchableOpacity>
    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>بضغطة واحدة: التحقق من سلامة المصدر، ثم فك إطارات الفيديو محليًا واستخراج عينة زمنية متباعدة بحد أقصى 500 إطار عبر مدة الفيديو، ثم الرصد العام. ليست معالجة لكل إطار؛ قد تفوت الوقائع القصيرة، ولا يصدر قرار تحكيمي.</Text>
