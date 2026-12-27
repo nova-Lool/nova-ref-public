@@ -98,7 +98,7 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(nativeDecoder, /MediaExtractor/);
   assert.match(nativeDecoder, /MediaCodec/);
   assert.match(nativeDecoder, /presentationTimeUs/);
-  assert.match(nativeDecoder, /MAX_FRAMES/);
+  assert.match(nativeDecoder, /maxFrames in 1\.\.500/);
   assert.match(nativeDecoder, /SHA-256|sha256/i);
   assert.match(screen, /REFEREE_MODEL_NOT_VALIDATED/);
 });
