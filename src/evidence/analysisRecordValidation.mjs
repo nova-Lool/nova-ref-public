@@ -91,7 +91,7 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
         !Array.isArray(review.missingEvidence) || !review.missingEvidence.every(item => typeof item === 'string') ||
         review.decision !== 'NO_AUTOMATED_REFEREE_VERDICT' ||
         review.verdictPermitted !== false ||
-        review.humanReviewRequired !== false ||
+        typeof review.humanReviewRequired !== 'boolean' ||
         !Number.isFinite(Date.parse(review.evaluatedAt ?? ''))) {
       return failure('INVALID_STORED_INCIDENT_REVIEW');
     }
