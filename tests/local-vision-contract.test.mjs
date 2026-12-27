@@ -85,6 +85,10 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(screen, /runAutomaticLocalPipeline/);
   assert.match(screen, /RUN LOCAL ANALYSIS/);
   assert.match(screen, /decodeNextLocalEvidenceBatch/);
+  assert.match(screen, /maxFrames:100/);
+  assert.match(screen, /decodeBatchCount<5/);
+  assert.match(screen, /decodedFrames\.length<500/);
+  assert.match(screen, /LOCAL_VIDEO_DECODE_INCOMPLETE/);
   assert.match(screen, /عينة زمنية متباعدة بحد أقصى 500 إطار/);
   assert.match(screen, /ليست معالجة لكل إطار/);
   const decodePipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
