@@ -89,6 +89,7 @@ internal object LocalVideoFrameDecoder {
           val inputIndex = codec.dequeueInputBuffer(10_000)
           if (inputIndex >= 0) {
             val inputBuffer = codec.getInputBuffer(inputIndex) ?: throw IllegalStateException("DECODER_INPUT_BUFFER_UNAVAILABLE")
+            inputBuffer.clear()
             val sampleSize = extractor.readSampleData(inputBuffer, 0)
             if (sampleSize < 0) {
               codec.queueInputBuffer(inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -108,7 +109,7 @@ internal object LocalVideoFrameDecoder {
           outputIndex >= 0 -> {
             val isEos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             val ptsUs = info.presentationTimeUs
-            val shouldCapture = ptsUs >= nextTargetUs && frames.size < maxFrames
+            val shouldCapture = info.size > 0 && ptsUs >= nextTargetUs && frames.size < maxFrames
             if (shouldCapture) {
               codec.releaseOutputBuffer(outputIndex, true)
               val image = awaitImage(reader, 2_000L)
