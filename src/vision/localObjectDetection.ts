@@ -74,7 +74,8 @@ export type LocalFrameDetectionResult = {
 
 type NativeVisionModule = {
   getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
-  probeVideo(uri: string): Promise<LocalVideoProbe>;\n  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
+  probeVideo(uri: string): Promise<LocalVideoProbe>;
+  decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested'): Promise<LocalFrameDetectionResult>;
 };
 
@@ -183,7 +184,7 @@ export async function decodeLocalVideoFrames(
       frame.timestampUs < previousTimestampUs ||
       !Number.isFinite(frame.timestampMs) ||
       Math.abs(frame.timestampMs - frame.timestampUs / 1000) > 0.001 ||
-      !/^frame-[a-zA-Z0-9_-]+\\.jpg$/.test(frame.frameFileName) ||
+      !/^frame-[a-zA-Z0-9_-]+\.jpg$/.test(frame.frameFileName) ||
       !/^[a-fA-F0-9]{64}$/.test(frame.sha256) ||
       (!frame.uri.startsWith('file://') && !frame.uri.startsWith('content://'))
     ) throw new Error('VIDEO_DECODE_FRAME_INVALID');
@@ -192,7 +193,8 @@ export async function decodeLocalVideoFrames(
   }
   return result;
 }
-\nexport async function detectLocalFrame(
+
+export async function detectLocalFrame(
   uri: string,
   timestampSeconds: number,
   timestampBasis: 'actual' | 'requested',
