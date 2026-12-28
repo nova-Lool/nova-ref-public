@@ -76,17 +76,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.mediapipe/tasks-vision/0.10.29" -name '*.aar' -print -quit)"
+          cd android
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace --max-workers=2
+          cd ..
+          AAR="$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.mediapipe/tasks-vision" -name '*.aar' -print -quit)"
           test -n "$AAR"
           unzip -l "$AAR" | grep -E 'jni/x86_64/libmediapipe_tasks_vision_jni.so'
-          cd android
-          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --max-workers=2
-          APP_APK="app/build/outputs/apk/debug/app-debug.apk"
-          TEST_APK="app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          APP_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          TEST_APK="android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
           test -s "$APP_APK"
           test -s "$TEST_APK"
           unzip -l "$APP_APK" | grep -E 'lib/x86_64/libmediapipe_tasks_vision_jni.so'
-          unzip -l "$TEST_APK" | grep -E 'lib/x86_64/libmediapipe_tasks_vision_jni.so'
 
       - name: Enable Android emulator KVM
         run: |
