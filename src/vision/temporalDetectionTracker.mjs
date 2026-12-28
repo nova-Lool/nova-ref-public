@@ -4,10 +4,12 @@ export function buildTemporalTracklets(frames, options = {}) {
   const maxGapSeconds = options.maxGapSeconds ?? 2.5;
   const maxCenterDistance = options.maxCenterDistance ?? 0.16;
   const minIoU = options.minIoU ?? 0.02;
+  const ambiguityMargin = options.ambiguityMargin ?? 0.06;
   if (!Array.isArray(frames)) throw new TypeError('FRAMES_MUST_BE_ARRAY');
   if (!Number.isFinite(maxGapSeconds) || maxGapSeconds <= 0 ||
       !Number.isFinite(maxCenterDistance) || maxCenterDistance < 0 || maxCenterDistance > Math.SQRT2 ||
-      !Number.isFinite(minIoU) || minIoU < 0 || minIoU > 1) {
+      !Number.isFinite(minIoU) || minIoU < 0 || minIoU > 1 ||
+      !Number.isFinite(ambiguityMargin) || ambiguityMargin < 0 || ambiguityMargin > 1) {
     throw new Error('INVALID_TRACKING_OPTIONS');
   }
   const ordered = frames.map((frame, index) => ({ ...frame, _inputIndex: index }))
@@ -26,6 +28,7 @@ export function buildTemporalTracklets(frames, options = {}) {
     }
   }
   const tracks = [];
+  const associationDiagnostics = [];
   let nextId = 1;
   for (const frame of ordered) {
     const candidates = [];
@@ -45,7 +48,35 @@ export function buildTemporalTracklets(frames, options = {}) {
         }
       }
     }
-    candidates.sort((a, b) => a.cost - b.cost);
+    candidates.sort((a, b) => a.cost - b.cost || a.track.id.localeCompare(b.track.id) || a.detectionIndex - b.detectionIndex);
+    // Surface near-ties instead of presenting greedy choices as reliable associations.
+    const byDetection = new Map();
+    const byTrack = new Map();
+    for (const candidate of candidates) {
+      const detectionEdges = byDetection.get(candidate.detectionIndex) ?? [];
+      detectionEdges.push(candidate);
+      byDetection.set(candidate.detectionIndex, detectionEdges);
+      const trackEdges = byTrack.get(candidate.track.id) ?? [];
+      trackEdges.push(candidate);
+      byTrack.set(candidate.track.id, trackEdges);
+    }
+    for (const [detectionIndex, edges] of byDetection) {
+      if (edges.length > 1 && edges[1].cost - edges[0].cost <= ambiguityMargin) {
+        associationDiagnostics.push({ frameIndex: frame.index, timestampSeconds: frame.timestampSeconds,
+          type: 'AMBIGUOUS_TRACK_COMPETITION_FOR_DETECTION',
+          trackIds: edges.slice(0, 2).map(edge => edge.track.id),
+          detectionIndices: [detectionIndex], costMargin: edges[1].cost - edges[0].cost });
+      }
+    }
+    for (const [trackId, edges] of byTrack) {
+      if (edges.length > 1 && edges[1].cost - edges[0].cost <= ambiguityMargin) {
+        associationDiagnostics.push({ frameIndex: frame.index, timestampSeconds: frame.timestampSeconds,
+          type: 'AMBIGUOUS_DETECTION_COMPETITION_FOR_TRACK',
+          trackIds: [trackId],
+          detectionIndices: edges.slice(0, 2).map(edge => edge.detectionIndex),
+          costMargin: edges[1].cost - edges[0].cost });
+      }
+    }
     const usedTracks = new Set(), usedDetections = new Set();
     for (const candidate of candidates) {
       if (usedTracks.has(candidate.track.id) || usedDetections.has(candidate.detectionIndex)) continue;
@@ -76,11 +107,13 @@ export function buildTemporalTracklets(frames, options = {}) {
     status: 'SAMPLED_FRAME_TRACKLETS_ONLY',
     method: 'GREEDY_IOU_AND_NORMALIZED_CENTER_DISTANCE',
     maxGapSeconds,
+    associationDiagnostics,
     tracks: publicTracks,
     limitations: [
       'Track IDs are temporary visual associations, not player or referee identities.',
       'Association is based only on the saved sparse frame sample; it is not continuous full-video tracking.',
       'Occlusion, camera motion, perspective changes, and crossing objects can break or swap tracklets.',
+      'Near-tied greedy associations are reported as ambiguous; diagnostics do not resolve identity or prove continuity.',
       'Generic COCO detections do not establish contact, intent, a foul, offside, or any referee decision.',
     ],
   };
