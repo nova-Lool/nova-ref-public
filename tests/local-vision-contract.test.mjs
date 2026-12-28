@@ -173,3 +173,29 @@ test("decoder regression coverage includes 90/180/270 rotation, long-video PSS a
   assert.match(decoderTest, /removesPartialOutputDirectoryAfterDecodeFailure/);
   assert.match(decoder, /fun deleteJob/);
 });
+
+
+test("local analysis can reconstruct persisted frame checkpoints after app process restart", () => {
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  const jobs = readFileSync(new URL("../src/evidence/localAnalysisJobStore.ts", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("../app/(tabs)/analysis.tsx", import.meta.url), "utf8");
+  assert.match(jobs, /export async function listRecoverableLocalAnalysisJobs/);
+  assert.match(jobs, /new Directory\(Paths\.document, ROOT_NAME\)/);
+  assert.match(pipeline, /Return the complete verified checkpoint set/);
+  assert.match(pipeline, /job\.checkpoints\.map/);
+  assert.match(pipeline, /resolveLocalDecodedFrames/);
+  assert.match(screen, /decodedFrames\.splice\(0,decodedFrames\.length,\.\.\.batch\.frames\)/);
+});
+
+test("cancelling a local analysis marks its job terminal and deletes only its private frames", () => {
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  const bridge = readFileSync(new URL("../src/vision/localObjectDetection.ts", import.meta.url), "utf8");
+  const native = readFileSync(new URL("../modules/nova-ref-vision/android/src/main/java/com/novaref/vision/NovaRefVisionModule.kt", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("../app/(tabs)/analysis.tsx", import.meta.url), "utf8");
+  assert.match(pipeline, /export async function cancelLocalVideoAnalysis/);
+  assert.match(pipeline, /state: 'CANCELLED'/);
+  assert.match(pipeline, /deleteLocalDecodedFrames/);
+  assert.match(bridge, /deleteDecodedFrames\(jobId: string\)/);
+  assert.match(native, /AsyncFunction\("deleteDecodedFrames"\)/);
+  assert.match(screen, /await cancelLocalVideoAnalysis\(current\.id\)/);
+});
