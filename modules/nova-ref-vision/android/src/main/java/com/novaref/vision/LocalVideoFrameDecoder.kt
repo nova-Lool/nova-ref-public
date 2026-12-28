@@ -16,7 +16,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 
-internal object LocalVideoFrameDecoder {
+object LocalVideoFrameDecoder {
   private const val MAX_FRAME_PIXELS = 16_000_000L
   private const val MAX_FRAME_BYTES = 16 * 1024 * 1024
   private const val MAX_FRAMES = 500
