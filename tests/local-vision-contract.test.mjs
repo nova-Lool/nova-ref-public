@@ -156,3 +156,20 @@ test("Android decoder instrumentation covers local MP4, MOV, WebM, bounded resum
   assert.match(workflow, /android-emulator-runner/);
   assert.match(prepare, /LocalVideoDecoderInstrumentedTest\.kt/);
 });
+
+
+test("decoder regression coverage includes 90/180/270 rotation, long-video PSS and scoped cleanup", () => {
+  const decoderTest = readFileSync(new URL("./android/LocalVideoDecoderInstrumentedTest.kt", import.meta.url), "utf8");
+  const decoder = readFileSync(new URL("../modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
+  for (const rotation of [90, 180, 270]) {
+    assert.ok(decoderTest.includes("decoder-fixture-rot" + rotation + ".mp4"));
+    assert.ok(workflow.includes("decoder-fixture-rot" + rotation + ".mp4"));
+  }
+  assert.match(decoderTest, /boundsMemoryDuringLongVideoBatchDecoding/);
+  assert.match(decoderTest, /NOVA_REF_MEMORY/);
+  assert.ok(workflow.includes("decoder-fixture-long.mp4"));
+  assert.match(decoderTest, /deletesOnlyTheCancelledJobsPrivateFrameDirectory/);
+  assert.match(decoderTest, /removesPartialOutputDirectoryAfterDecodeFailure/);
+  assert.match(decoder, /fun deleteJob/);
+});
