@@ -86,9 +86,42 @@ export function buildTemporalTracklets(frames, options = {}) {
     }
     frame.detections.forEach((_, detectionIndex) => {
       if (usedDetections.has(detectionIndex)) return;
+      const detection = frame.detections[detectionIndex];
+      const possibleBreaks = tracks.map(track => {
+        const last = track.observations[track.observations.length - 1];
+        const gap = frame.timestampSeconds - last.timestampSeconds;
+        if (track.label !== detection.label || gap <= 0) return null;
+        const a = center(last.detection), b = center(detection);
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        const overlap = iou(last.detection, detection);
+        if (gap > maxGapSeconds && distance <= maxCenterDistance) {
+          return { track, gap, distance, overlap, reason: 'TEMPORAL_GAP_EXCEEDED' };
+        }
+        if (gap <= maxGapSeconds && distance > maxCenterDistance &&
+            overlap < minIoU && distance <= maxCenterDistance * 2) {
+          return { track, gap, distance, overlap, reason: 'SPATIAL_ASSOCIATION_GATE_EXCEEDED' };
+        }
+        return null;
+      }).filter(Boolean).sort((a, b) => a.distance - b.distance || a.gap - b.gap);
+      const newId = 'track-' + String(nextId++).padStart(4, '0');
+      if (possibleBreaks.length > 0) {
+        const nearest = possibleBreaks[0];
+        associationDiagnostics.push({
+          frameIndex: frame.index,
+          timestampSeconds: frame.timestampSeconds,
+          type: 'POSSIBLE_TRACKLET_FRAGMENTATION',
+          previousTrackId: nearest.track.id,
+          newTrackId: newId,
+          detectionIndex,
+          reason: nearest.reason,
+          centerDistance: nearest.distance,
+          temporalGapSeconds: nearest.gap,
+          iou: nearest.overlap,
+        });
+      }
       tracks.push({
-        id: 'track-' + String(nextId++).padStart(4, '0'),
-        label: frame.detections[detectionIndex].label,
+        id: newId,
+        label: detection.label,
         observations: [observation(frame, detectionIndex)],
       });
     });

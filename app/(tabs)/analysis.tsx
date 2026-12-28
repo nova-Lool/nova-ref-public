@@ -261,6 +261,7 @@ export default function AnalysisRoomScreen(){
   :savedAnalysis?.frames??[];
  const timelineEntries=buildEvidenceTimelineEntries(timelineFrames);
  const trackletObservationIndex=buildTrackletObservationIndex(temporalTracking);
+ const fragmentationDiagnostics=temporalTracking?.associationDiagnostics.filter(item=>item.type==='POSSIBLE_TRACKLET_FRAGMENTATION')??[];
  return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:C.bg}} contentContainerStyle={{padding:19,paddingTop:56,paddingBottom:42,gap:16}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.mint}/>}>
   <View style={{gap:5}}><Text style={{color:C.mint,fontSize:10,fontWeight:'900',letterSpacing:2}}>NOVA REF / LOCAL ANALYSIS ROOM</Text><Text style={{color:C.white,fontSize:27,fontWeight:'900'}}>غرفة التحليل المحلية</Text><Text style={{color:C.muted,fontSize:12,lineHeight:20}}>مشاهدة الأدلة والرصد البصري على الهاتف. لا يغادر الفيديو أو الإطارات هذا الجهاز.</Text></View>
   <View style={{backgroundColor:'#102923',borderColor:'#32645D',borderWidth:1,borderRadius:16,padding:14,gap:5}}><Text style={{color:C.mint,fontWeight:'900'}}>LOCAL-ONLY EVIDENCE BOUNDARY</Text><Text style={{color:C.white,fontSize:11,lineHeight:19}}>يعمل الرصد داخل Android على الإطارات المحفوظة محليًا. لا توجد اتصالات Supabase أو Gemini أو خدمات شبكية في مسار الفيديو. الرصد العام ليس حكمًا تحكيميًا.</Text></View>
@@ -319,6 +320,12 @@ export default function AnalysisRoomScreen(){
        ?<Text style={{color:C.mint,fontSize:10}}>تقدير حركة الصورة: X {track.motion.velocityXPerSecond.toFixed(3)} /ث · Y {track.motion.velocityYPerSecond.toFixed(3)} /ث · سرعة بصرية {track.motion.speedNormalizedPerSecond.toFixed(3)} /ث · اتجاه {track.motion.directionDegrees.toFixed(0)}° · عينات PTS فعلية {track.motion.sampleCount}</Text>
        :<Text style={{color:C.amber,fontSize:10}}>لا يكفي عدد التوقيتات الفعلية لحساب الحركة ({track.motion.sampleCount} عينة فعلية؛ يلزم 3 على الأقل).</Text>}
      </View>)}
+     {fragmentationDiagnostics.length>0?<View style={{backgroundColor:'#241D13',borderColor:'#70522E',borderWidth:1,borderRadius:10,padding:10,gap:5}}>
+      <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>POSSIBLE TRACKLET BREAKS · تنبيهات انقطاع المسار</Text>
+      <Text style={{color:C.white,fontSize:10}}>تنبيهات محتملة: {fragmentationDiagnostics.length} · لم يتم دمج المسارات تلقائيًا.</Text>
+      {fragmentationDiagnostics.slice(0,8).map((item,index)=><Text key={index} style={{color:C.muted,fontSize:9}}>• {item.previousTrackId} ← {item.newTrackId} · {item.reason==='TEMPORAL_GAP_EXCEEDED'?'فجوة زمنية أكبر من حد الربط':'تجاوز حد القرب المكاني'} · {item.timestampSeconds.toFixed(2)} ث · مسافة مركزية {item.centerDistance.toFixed(3)}</Text>)}
+      <Text style={{color:C.amber,fontSize:9,lineHeight:14}}>هذه تنبيهات مراجعة لاحتمال انقسام مسار واحد إلى مسارين؛ لا تثبت أن الجسم واحد، وقد تكون أجسامًا مختلفة. غياب التنبيه لا يثبت صحة التتبع.</Text>
+     </View>:null}
      <Text style={{color:C.muted,fontSize:9,lineHeight:15}}>تقدير الحركة في مستوى الصورة وبإحداثيات مطبّعة فقط، وليس سرعة حقيقية على أرض الملعب أو مسارًا مستمرًا. لا يُستخدم لإثبات مخالفة أو هوية أو قرار تحكيمي.</Text>
     </View>:null}
     {performanceSummary?<View style={{backgroundColor:'#0B1422',borderRadius:12,padding:12,gap:5}}><Text style={{color:C.cyan,fontWeight:'900',fontSize:11}}>LOCAL PERFORMANCE · قياس هذه العينة</Text><Text style={{color:C.white,fontSize:11}}>متوسط الاستدلال: {performanceSummary.meanInferenceMs.toFixed(1)} ms · P95: {performanceSummary.p95InferenceMs.toFixed(1)} ms</Text><Text style={{color:C.white,fontSize:11}}>إجمالي زمن الاستدلال: {performanceSummary.totalInferenceMs.toFixed(1)} ms · زمن المسار: {performanceSummary.pipelineElapsedMs} ms</Text><Text style={{color:C.white,fontSize:11}}>معدل معالجة العينة: {performanceSummary.sampledInferenceFps?.toFixed(2)??'—'} إطار/ثانية · عدد الإطارات: {performanceSummary.measuredFrames}</Text><Text style={{color:C.muted,fontSize:9}}>قياس تشغيل محلي لهذه العينة والجهاز فقط؛ لا يمثل دقة النموذج أو أداء كل الهواتف.</Text></View>:null}
