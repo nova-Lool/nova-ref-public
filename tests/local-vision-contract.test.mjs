@@ -195,8 +195,8 @@ test("cancelling a local analysis marks its job terminal and deletes only its pr
   assert.match(pipeline, /export async function cancelLocalVideoAnalysis/);
   assert.match(pipeline, /state: 'CANCELLED'/);
   assert.match(pipeline, /deleteLocalDecodedFrames/);
-  assert.match(bridge, /deleteDecodedFrames\(jobId: string\)/);
-  assert.match(native, /AsyncFunction\("deleteDecodedFrames"\)/);
+  assert.match(bridge, /deleteDecodedFrameJob\(jobId: string\)/);
+  assert.match(native, /AsyncFunction\("deleteDecodedFrameJob"\)/);
   assert.match(screen, /await cancelLocalVideoAnalysis\(current\.id\)/);
 });
 

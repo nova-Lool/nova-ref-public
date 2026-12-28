@@ -134,10 +134,10 @@ class NovaRefVisionModule : Module() {
       LocalVideoFrameDecoder.resolve(context, jobId, frameFileNames)
     }
 
-    AsyncFunction("deleteDecodedFrames") { jobId: String ->
-      val context = appContext.reactContext
-        ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE")
-      LocalVideoFrameDecoder.deleteJob(context, jobId)
+    // Remove only a validated job directory under the app-private decoded-frame root.
+    AsyncFunction("deleteDecodedFrameJob") { jobId: String ->
+      LocalVideoFrameDecoder.deleteJob(appContext.reactContext
+        ?: throw IllegalStateException("ANDROID_CONTEXT_UNAVAILABLE"), jobId)
     }
 
     AsyncFunction("detectFrame") { imageUri: String, timestampSeconds: Double, timestampBasis: String, rotationDegrees: Int ->

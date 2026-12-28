@@ -44,7 +44,7 @@ export type LocalAnalysisRecord = {
     missingEvidence: string[];
     decision: 'NO_AUTOMATED_REFEREE_VERDICT';
     verdictPermitted: false;
-    humanReviewRequired: true;
+    humanReviewRequired: boolean;
     evaluatedAt: string;
   };
   modelId: string | null;
@@ -128,7 +128,7 @@ export async function saveLocalAnalysis(input: {
       'The model is a generic COCO object detector, not a football-specific tracking or referee-decision model.',
       'No foul, handball, penalty, goal, DOGSO, ball-out, or offside verdict is produced.',
       'Offside geometry is not calibrated or verified in this build.',
-      'Results are observations only and require human review.',
+      'Results are generic observations only; no referee decision is issued because no incident-specific model has passed independent validation.',
     ],
   };
   const file = recordFile(id);

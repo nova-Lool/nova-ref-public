@@ -84,7 +84,7 @@ type NativeVisionModule = {
   getModelStatus(): Promise<Omit<LocalVisionStatus, 'status' | 'modelError'> & { status: string; modelError?: string | null }>;
   probeVideo(uri: string): Promise<LocalVideoProbe>;
   resolveDecodedFrames(jobId: string, frameFileNames: string[]): Promise<LocalResolvedFrameFile[]>;
-  deleteDecodedFrames(jobId: string): Promise<boolean>;
+  deleteDecodedFrameJob(jobId: string): Promise<boolean>;
   decodeVideoFrames(uri: string, jobId: string, startAfterMs: number, intervalMs: number, maxFrames: number, startSequence: number): Promise<LocalVideoDecodeBatch>;
   detectFrame(uri: string, timestampSeconds: number, timestampBasis: 'actual' | 'requested', rotationDegrees: number): Promise<LocalFrameDetectionResult>;
 };
@@ -205,6 +205,14 @@ export async function decodeLocalVideoFrames(
 }
 
 
+/** Delete one validated decoder job directory from app-private storage. */
+export async function deleteLocalDecodedFrameJob(jobId: string): Promise<void> {
+  if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
+  if (!/^job-case-[a-z0-9-]+$/.test(jobId)) throw new Error('INVALID_LOCAL_ANALYSIS_JOB_ID');
+  const deleted = await nativeVision().deleteDecodedFrameJob(jobId);
+  if (deleted !== true) throw new Error('LOCAL_DECODED_FRAME_CLEANUP_FAILED');
+}
+
 export async function resolveLocalDecodedFrames(
   jobId: string,
   frameFileNames: string[],
@@ -258,5 +266,5 @@ export async function detectLocalFrame(
 export async function deleteLocalDecodedFrames(jobId: string): Promise<boolean> {
   if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
   if (!/^job-case-[a-z0-9-]+$/.test(jobId)) throw new Error('INVALID_LOCAL_ANALYSIS_JOB_ID');
-  return nativeVision().deleteDecodedFrames(jobId);
+  return nativeVision().deleteDecodedFrameJob(jobId);
 }

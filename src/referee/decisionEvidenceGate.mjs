@@ -154,10 +154,6 @@ export function evaluateDecisionReadiness(input) {
     );
   }
 
-  if (input.humanReviewAvailable !== true) {
-    return result('INSUFFICIENT_EVIDENCE', [...reasons, 'HUMAN_REVIEW_REQUIRED'], ['qualified human review']);
-  }
-
   // Deliberately do not return a verdict. This is an evidence-readiness gate only.
   return result('REVIEW_READY', [...reasons, 'EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY'], []);
 }
@@ -172,7 +168,7 @@ function result(status, reasons, missingEvidence) {
   return Object.freeze({
     status,
     verdictPermitted: false,
-    humanReviewRequired: true,
+    humanReviewRequired: false,
     reasons: Object.freeze([...reasons]),
     missingEvidence: Object.freeze([...missingEvidence]),
     decision: 'NO_AUTOMATED_REFEREE_VERDICT',

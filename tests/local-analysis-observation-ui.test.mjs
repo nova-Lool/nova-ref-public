@@ -47,6 +47,17 @@ test('the analysis screen has no executable remote inference or evidence-upload 
 test('generic detections cannot create an automated referee verdict', () => {
   assert.match(analysis, /decision:'NO_AUTOMATED_REFEREE_VERDICT'/);
   assert.match(analysis, /verdictPermitted:false/);
-  assert.match(analysis, /humanReviewRequired:true/);
+  assert.match(analysis, /humanReviewRequired:false/);
   assert.match(analysis, /INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED/);
+});
+
+
+test('analysis never asks the user to select or classify an incident', () => {
+  assert.doesNotMatch(analysis, /INCIDENT_OPTIONS|setIncidentType|ما الواقعة التي تريد مراجعتها|GUIDED INCIDENT INTAKE/);
+  assert.match(analysis, /AUTOMATIC ANALYSIS \/ NO MANUAL CLASSIFICATION/);
+});
+
+test('automated pipeline does not depend on an in-app human review', () => {
+  assert.match(analysis, /humanReviewAvailable:false/);
+  assert.match(analysis, /humanReviewRequired:false/);
 });

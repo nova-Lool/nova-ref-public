@@ -6,28 +6,21 @@ import {listLocalAnalyses,type LocalAnalysisRecord} from '../../src/evidence/loc
 import {detectLocalFrame,getLocalVisionStatus,type LocalFrameDetectionResult,type LocalVisionStatus} from '../../src/vision/localObjectDetection';
 import {cancelLocalVideoAnalysis,decodeNextLocalEvidenceBatch,pauseLocalVideoAnalysis} from '../../src/evidence/localVideoDecodePipeline';
 import {saveLocalAnalysis} from '../../src/evidence/localAnalysisStore';
-import {buildTemporalTracklets,summarizeFramePerformance} from '../../src/vision/temporalDetectionTracker.mjs';
+import {buildTemporalTracklets,summarizeFramePerformance,type TemporalTracklets} from '../../src/vision/temporalDetectionTracker.mjs';
+import {buildTrackletObservationIndex} from '../../src/vision/trackletObservationIndex.mjs';
+import {buildTrackletPathTrails} from '../../src/vision/trackletPathTrails.mjs';
 import {evaluateDecisionReadiness, type IncidentType} from '../../src/referee/decisionEvidenceGate.mjs';
 import {describeDecisionReadiness, localizeEvidenceRequirement, localizeReadinessReason} from '../../src/referee/readinessPresentation.mjs';
 import {reconcileEvidenceSelection} from '../../src/evidence/newEvidenceSelection.mjs';
 import {buildEvidenceTimelineEntries} from '../../src/evidence/evidenceTimeline.mjs';
 import {resolveIfabRuleset} from '../../src/laws/ifabRulesetResolver.mjs';
+import {scanCandidateWindows} from '../../src/vision/candidateEventScanner.mjs';
+import {scanDenseLocalCandidateWindows,type DenseCandidateScanResult} from '../../src/vision/localDenseCandidateScan';
 
 const C={bg:'#070B14',surface:'#0D1625',panel:'#111E30',line:'#263B56',mint:'#75E2CF',cyan:'#6ABCEB',white:'#F3F7FC',muted:'#9EADC2',amber:'#F0C77A',red:'#F08E8E'};
 type AuditState='idle'|'running'|'passed'|'failed';
 type PipelinePhase='idle'|'verifying'|'decoding'|'detecting'|'tracking'|'saving';
 type VisionFrameResult={frame:SavedEvidenceFrame;result:LocalFrameDetectionResult};
-const INCIDENT_OPTIONS: {id:IncidentType;ar:string;en:string}[]=[
- {id:'OFFSIDE',ar:'تسلل',en:'OFFSIDE'},
- {id:'FOUL',ar:'مخالفة / التحام',en:'FOUL'},
- {id:'HANDBALL',ar:'لمسة يد',en:'HANDBALL'},
- {id:'PENALTY',ar:'ركلة جزاء',en:'PENALTY'},
- {id:'GOAL_VALIDITY',ar:'صحة هدف',en:'GOAL VALIDITY'},
- {id:'VIOLENT_CONDUCT',ar:'سلوك عنيف',en:'VIOLENT CONDUCT'},
- {id:'DOGSO',ar:'منع فرصة محققة',en:'DOGSO'},
- {id:'BALL_OUT',ar:'خروج الكرة',en:'BALL OUT'},
- {id:'OTHER',ar:'واقعة أخرى',en:'OTHER'},
-];
 function Stage({number,title,subtitle,state}:{number:string;title:string;subtitle:string;state:'passed'|'failed'|'blocked'|'pending'}) {
  const color=state==='passed'?C.mint:state==='failed'?C.red:state==='blocked'?C.amber:C.muted;
  const label=state==='passed'?'مكتمل / VERIFIED':state==='failed'?'فشل / FAILED':state==='blocked'?'متوقف بوضوح / BLOCKED':'لم يبدأ / NOT RUN';
@@ -58,8 +51,11 @@ export default function AnalysisRoomScreen(){
  const [savedAnalysisId,setSavedAnalysisId]=useState<string|null>(null);
  const [savedAnalysis,setSavedAnalysis]=useState<LocalAnalysisRecord|null>(null);
  const [temporalTrackCount,setTemporalTrackCount]=useState(0);
+ const [temporalTracking,setTemporalTracking]=useState<TemporalTracklets|null>(null);
  const [performanceSummary,setPerformanceSummary]=useState<ReturnType<typeof summarizeFramePerformance>|null>(null);
- const [incidentType,setIncidentType]=useState<IncidentType>('OFFSIDE');
+ const [candidateScan,setCandidateScan]=useState<ReturnType<typeof scanCandidateWindows>|null>(null);
+ const [denseScan,setDenseScan]=useState<DenseCandidateScanResult|null>(null);
+ const incidentType:IncidentType='OTHER';
  const autoRunAttemptedRef=useRef<Set<string>>(new Set());
  const knownEvidenceIdsRef=useRef<Set<string>|null>(null);
  const previousSelectedRef=useRef<string|null>(null);
@@ -88,15 +84,17 @@ export default function AnalysisRoomScreen(){
   if(previousSelectedRef.current===selected)return;
   previousSelectedRef.current=selected;
   setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};
-  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);
-  setPerformanceSummary(null);setFailedPhase(null);setError('');
+  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
+  setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');
  },[selected]);
  useEffect(()=>{
   if(!selected){setSavedAnalysis(null);return;}
   let active=true;
   void listLocalAnalyses().then(records=>{
    if(!active)return;
-   setSavedAnalysis(records.find(record=>record.evidenceId===selected)??null);
+   const record=records.find(item=>item.evidenceId===selected)??null;
+   setSavedAnalysis(record);setTemporalTracking(record?.temporalTracking??null);
+   setTemporalTrackCount(record?.temporalTracking?.tracks.length??0);
   }).catch(()=>{if(active)setSavedAnalysis(null);});
   return()=>{active=false;};
  },[selected]);
@@ -111,8 +109,7 @@ export default function AnalysisRoomScreen(){
   specializedModelValidated:false,
   modelMatchesIncidentType:false,
   modelCalibrationPassed:false,
-  humanReviewAvailable:true,
-  ...(incidentType==='OFFSIDE'?{offside:{cameraCalibrationVerified:false,pitchPlaneMappingVerified:false,ballContactMomentVerified:false,secondLastOpponentContextVerified:false,relevantBodyPartsVisible:false,measurementUncertaintyWithinTolerance:false}}:{}),
+  humanReviewAvailable:false,
  }):null;
  const readinessView=describeDecisionReadiness(readiness);
  const integrityStatus=integrity===true?'passed':integrity===false?'failed':audit==='running'&&pipelinePhase==='verifying'?'running':'pending';
@@ -123,14 +120,14 @@ export default function AnalysisRoomScreen(){
    :integrityStatus==='running'
     ?{label:'جارٍ التحقق من البصمات…',detail:'يُعاد حساب SHA-256 للفيديو الأصلي والإطارات قبل تشغيل أي رصد.',tone:C.cyan}
     :{label:'لم يبدأ التحقق بعد',detail:'وجود بصمة محفوظة لا يعني أنها تحققت. شغّل الفحص المحلي أولًا؛ لا تُعرض سلامة الأدلة على أنها مؤكدة قبل اكتماله.',tone:C.amber};
- const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setFailedPhase(null);setError('');};
+ const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');};
  const runAutomaticLocalPipeline=async()=>{
   if(!current||visionBusy||audit==='running')return;
   const pipelineStartedAt=Date.now();
   let activePhase:PipelinePhase='verifying';
   cancelRequestedRef.current=false;
   pauseRequestedRef.current=false;
-  setAudit('running');setIntegrity(null);setVisionBusy(true);setPipelinePhase('verifying');setFailedPhase(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setError('');
+  setAudit('running');setIntegrity(null);setVisionBusy(true);setPipelinePhase('verifying');setFailedPhase(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setError('');
   try{
    // Integrity is a hard precondition: never run inference on altered or incomplete evidence.
    const valid=await verifyLocalEvidence(current.id);
@@ -184,8 +181,17 @@ export default function AnalysisRoomScreen(){
    }
    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
    activePhase='tracking';setPipelinePhase('tracking');
-   const temporalTracking=buildTemporalTracklets(completed.map(({frame,result},index)=>({index:index+1,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
-   setTemporalTrackCount(temporalTracking.tracks.length);
+   const temporalTracking=buildTemporalTracklets(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
+   setTemporalTrackCount(temporalTracking.tracks.length);setTemporalTracking(temporalTracking);
+   const sparseCandidates=scanCandidateWindows(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
+   setCandidateScan(sparseCandidates);
+   let denseResult:DenseCandidateScanResult|null=null;
+   if(sparseCandidates.candidates.length>0){
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+    denseResult=await scanDenseLocalCandidateWindows(current.id,sparseCandidates.candidates.map(candidate=>({candidateId:candidate.candidateId,timestampSeconds:candidate.timestampSeconds,timestampBasis:candidate.timestampBasis})));
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+    setDenseScan(denseResult);
+   }
    const performance=summarizeFramePerformance(completed.map(item=>item.result.inferenceMs),Date.now()-pipelineStartedAt);
    setPerformanceSummary(performance);
    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
@@ -204,24 +210,17 @@ export default function AnalysisRoomScreen(){
     specializedModelValidated:false,
     modelMatchesIncidentType:false,
     modelCalibrationPassed:false,
-    humanReviewAvailable:true,
-    ...(incidentType==='OFFSIDE'?{offside:{
-     cameraCalibrationVerified:false,
-     pitchPlaneMappingVerified:false,
-     ballContactMomentVerified:false,
-     secondLastOpponentContextVerified:false,
-     relevantBodyPartsVisible:false,
-     measurementUncertaintyWithinTolerance:false,
-    }}:{}),
+    humanReviewAvailable:false,
    });
+   const candidateAuditReasons=['GENERIC_CANDIDATE_SCAN_STATUS:'+sparseCandidates.status,'GENERIC_CANDIDATE_COUNT:'+sparseCandidates.candidates.length,...sparseCandidates.candidates.slice(0,100).map(candidate=>'CANDIDATE:'+candidate.candidateType+'@'+candidate.timestampSeconds.toFixed(3)+'s'),...(denseResult?['DENSE_RESCAN_STATUS:'+denseResult.status,'DENSE_RESCAN_WINDOWS:'+denseResult.windows.length,'DENSE_RESCAN_FRAMES:'+denseResult.totalDecodedFrames]:['DENSE_RESCAN_NOT_RUN_NO_CANDIDATES'])];
    const incidentReview={
     incidentType,
     readinessStatus:incidentReviewResult.status,
-    reasons:[...incidentReviewResult.reasons],
+    reasons:[...incidentReviewResult.reasons,...candidateAuditReasons],
     missingEvidence:[...incidentReviewResult.missingEvidence],
     decision:'NO_AUTOMATED_REFEREE_VERDICT' as const,
     verdictPermitted:false as const,
-    humanReviewRequired:true as const,
+    humanReviewRequired:false as const,
     evaluatedAt:new Date().toISOString(),
    };
    // Match date and competition transition data are not yet captured by local evidence intake.
@@ -247,7 +246,7 @@ export default function AnalysisRoomScreen(){
     sourceVideoSha256:current.sha256,
     frames:completed.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,sha256:frame.sha256,result})),
    });
-   setSavedAnalysisId(saved.id);setFailedPhase(null);
+   setSavedAnalysisId(saved.id);setSavedAnalysis(saved);setFailedPhase(null);
   }catch(e){
    const message=e instanceof Error?e.message:'تعذر إكمال مسار التحليل المحلي.';
    if(message==='ANALYSIS_PAUSED_BY_USER'){
@@ -283,6 +282,11 @@ export default function AnalysisRoomScreen(){
   ?visionResults.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections}))
   :savedAnalysis?.frames??[];
  const timelineEntries=buildEvidenceTimelineEntries(timelineFrames);
+ const trackletObservationIndex=buildTrackletObservationIndex(temporalTracking);
+ const trackletPathTrails=buildTrackletPathTrails(temporalTracking);
+ type TrackletPathSegment={trackId:string;label:string;from:{x:number;y:number};to:{x:number;y:number};fromTimestampSeconds:number;toTimestampSeconds:number;gapSeconds:number};
+ const trackletPathSegments=trackletPathTrails.segmentsByFrame as Record<string,TrackletPathSegment[]>;
+ const fragmentationDiagnostics=temporalTracking?.associationDiagnostics.filter(item=>item.type==='POSSIBLE_TRACKLET_FRAGMENTATION')??[];
  return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:C.bg}} contentContainerStyle={{padding:19,paddingTop:56,paddingBottom:42,gap:16}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.mint}/>}>
   <View style={{gap:5}}><Text style={{color:C.mint,fontSize:10,fontWeight:'900',letterSpacing:2}}>NOVA REF / LOCAL ANALYSIS ROOM</Text><Text style={{color:C.white,fontSize:27,fontWeight:'900'}}>غرفة التحليل المحلية</Text><Text style={{color:C.muted,fontSize:12,lineHeight:20}}>مشاهدة الأدلة والرصد البصري على الهاتف. لا يغادر الفيديو أو الإطارات هذا الجهاز.</Text></View>
   <View style={{backgroundColor:'#102923',borderColor:'#32645D',borderWidth:1,borderRadius:16,padding:14,gap:5}}><Text style={{color:C.mint,fontWeight:'900'}}>LOCAL-ONLY EVIDENCE BOUNDARY</Text><Text style={{color:C.white,fontSize:11,lineHeight:19}}>يعمل الرصد داخل Android على الإطارات المحفوظة محليًا. لا توجد اتصالات Supabase أو Gemini أو خدمات شبكية في مسار الفيديو. الرصد العام ليس حكمًا تحكيميًا.</Text></View>
@@ -290,42 +294,15 @@ export default function AnalysisRoomScreen(){
    {loading?<ActivityIndicator color={C.mint}/>:items.length===0?<View style={{gap:9}}><Text style={{color:C.muted,fontSize:12}}>لا توجد أدلة محلية محفوظة على هذا الجهاز بعد.</Text><Link href="/(tabs)/case" style={{color:C.mint,fontWeight:'900'}}>فتح استوديو الفيديو ←</Link></View>:items.map(item=><TouchableOpacity key={item.id} disabled={visionBusy} onPress={()=>chooseEvidence(item.id)} style={{borderWidth:1,borderColor:selected===item.id?C.mint:C.line,backgroundColor:selected===item.id?'#122A2A':'#0B1422',borderRadius:12,padding:12,gap:5}}><Text style={{color:C.white,fontWeight:'800',fontSize:12}} numberOfLines={1}>{item.originalFileName||item.id}</Text><Text style={{color:C.muted,fontSize:10}}>{new Date(item.createdAt).toLocaleString()} · {item.frameCount} إطارات · {Math.round(item.sizeBytes/1024/1024*10)/10} MB</Text></TouchableOpacity>)}
   </View>
   {current?<><View style={[panel,{borderColor:'#31516C'}]}>
-   <Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>GUIDED INCIDENT INTAKE / START HERE</Text>
-   <Text style={{color:C.white,fontSize:18,fontWeight:'900'}}>ما الواقعة التي تريد مراجعتها؟</Text>
-   <Text style={{color:C.muted,fontSize:11,lineHeight:18}}>اختر نوع الواقعة فقط لتخصيص قائمة متطلبات الأدلة. الاختيار لا يُعد إثباتًا لوقوع المخالفة ولا يغيّر الفيديو.</Text>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-    {INCIDENT_OPTIONS.map(option=><TouchableOpacity key={option.id} accessibilityRole="button" accessibilityState={{selected:incidentType===option.id}} onPress={()=>setIncidentType(option.id)} style={{borderWidth:1,borderColor:incidentType===option.id?C.mint:C.line,backgroundColor:incidentType===option.id?'#15302F':'#0B1422',borderRadius:12,paddingVertical:10,paddingHorizontal:12,minWidth:'29%',gap:3}}>
-     <Text style={{color:incidentType===option.id?C.mint:C.white,fontSize:12,fontWeight:'900'}}>{option.ar}</Text>
-     <Text style={{color:C.muted,fontSize:8,fontWeight:'800'}}>{option.en}</Text>
-    </TouchableOpacity>)}
-   </View>
-   <View accessibilityLabel="معيار النزاهة وسلامة الأدلة" style={{backgroundColor:'#101B2B',borderColor:integrityPresentation.tone,borderWidth:1,borderRadius:13,padding:13,gap:8}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8}}>
-     <Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:0.7}}>EVIDENCE INTEGRITY / معيار النزاهة</Text>
-     <View style={{backgroundColor:'#0B1422',borderRadius:20,paddingHorizontal:9,paddingVertical:5,borderWidth:1,borderColor:integrityPresentation.tone}}>
-      <Text style={{color:integrityPresentation.tone,fontSize:9,fontWeight:'900'}}>{integrityStatus==='passed'?'VERIFIED':integrityStatus==='failed'?'FAILED':integrityStatus==='running'?'CHECKING':'PENDING'}</Text>
-     </View>
-    </View>
-    <Text style={{color:integrityPresentation.tone,fontSize:14,fontWeight:'900'}}>{integrityPresentation.label}</Text>
-    <Text style={{color:C.white,fontSize:11,lineHeight:18}}>{integrityPresentation.detail}</Text>
-    <Text style={{color:C.muted,fontSize:9,lineHeight:15}}>النطاق: ملف الفيديو الأصلي + كل الإطارات المحفوظة · SHA-256 · تحقق محلي على الجهاز فقط.</Text>
-   </View>
+   <Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>AUTOMATIC ANALYSIS / NO MANUAL CLASSIFICATION</Text>
+   <Text style={{color:C.white,fontSize:18,fontWeight:'900'}}>تحليل تلقائي دون إدخال نوع الواقعة</Text>
+   <Text style={{color:C.muted,fontSize:11,lineHeight:19}}>لا يُطلب منك تحديد الواقعة أو الدقيقة أو اللاعبين أو رسم خطوط. يحاول النظام تصنيف الوقائع تلقائيًا عندما يتوفر نموذج متخصص اجتاز التحقق. النموذج الحالي يرصد الأشخاص والكرة فقط، ولذلك لا يدّعي تصنيفًا تحكيميًا.</Text>
    <View style={{backgroundColor:'#0B1422',borderRadius:13,padding:13,gap:7}}>
-    <Text style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>EVIDENCE READINESS / حالة الدليل</Text>
-    <Text style={{color:readinessView.tone==='danger'?C.red:readinessView.tone==='success'?C.mint:C.amber,fontSize:15,fontWeight:'900'}}>{readinessView.labelAr}</Text>
-    <Text style={{color:C.white,fontSize:11,lineHeight:18}}>{readinessView.explanationAr}</Text>
-    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>المفقود أو غير المثبت حتى الآن:</Text>
-    {(readiness?.missingEvidence??[]).slice(0,7).map((item,index)=><Text key={index} style={{color:C.white,fontSize:10,lineHeight:16}}>• {localizeEvidenceRequirement(item)}</Text>)}
-    {(readiness?.reasons??[]).map((item,index)=><Text key={'reason-'+index} style={{color:C.muted,fontSize:9}}>{localizeReadinessReason(item)}</Text>)}
-    <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>لا يوجد قرار آلي · NO AUTOMATED VERDICT</Text>
+    <Text style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>AUTOMATIC RESULT STATUS</Text>
+    <Text style={{color:C.amber,fontSize:15,fontWeight:'900'}}>لم يصدر قرار تحكيمي</Text>
+    <Text style={{color:C.white,fontSize:11,lineHeight:18}}>سيظهر التقرير الفني تلقائيًا بعد اكتمال الرصد، مع فصل المشاهدات الفعلية عن الاستنتاجات غير المتاحة.</Text>
+    <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text>
    </View>
-   {incidentType==='OFFSIDE'?<View style={{borderLeftWidth:3,borderLeftColor:C.amber,paddingLeft:10,gap:4}}>
-    <Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>متطلبات التسلل الدقيقة</Text>
-    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>يلزم تحديد لحظة لعب/لمس الكرة، ومعايرة الكاميرا وإسقاط أرضية الملعب، وتحديد ثاني آخر منافس، وظهور أجزاء الجسم ذات الصلة وقياس عدم اليقين. لا نرسم خط تسلل تخمينيًا.</Text>
-   </View>:<View style={{borderLeftWidth:3,borderLeftColor:C.cyan,paddingLeft:10,gap:4}}>
-    <Text style={{color:C.cyan,fontSize:11,fontWeight:'900'}}>مراجعة الواقعة المختارة</Text>
-    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>نحتاج لحظة الواقعة بوضوح، زاوية رؤية غير محجوبة، وسياقًا كافيًا. رصد person أو sports ball وحده لا يثبت احتكاكًا أو لمسة يد أو مخالفة.</Text>
-   </View>}
   </View><View style={panel}><View style={{gap:4}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>EVIDENCE PREFLIGHT / 01</Text><Text style={{color:C.white,fontSize:17,fontWeight:'900'}}>بوابة التحقق من الأدلة</Text></View>
    <Stage number="01" title="ملف المصدر والبيانات الوصفية" subtitle="تم العثور على سجل القضية محليًا؛ التحقق من سلامته يظهر في المرحلة التالية." state={current?'passed':'pending'}/>
    <Stage number="02" title="سلامة الفيديو والإطارات SHA-256" subtitle="يُعاد حساب بصمة الفيديو وكل إطار محفوظ ومقارنتها بالسجل." state={audit==='running'?'pending':audit==='idle'?'pending':state}/>
@@ -361,7 +338,25 @@ export default function AnalysisRoomScreen(){
     <TouchableOpacity accessibilityRole="button" onPress={()=>{cancelRequestedRef.current=true;setError('جارٍ إلغاء التحليل وتنظيف ملفاته المؤقتة…');}} style={{borderWidth:1,borderColor:C.red,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.red,fontWeight:'900'}}>إلغاء وتنظيف / CANCEL & CLEAN</Text></TouchableOpacity>
    </>:null}
    {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>اكتمل الرصد لهذه العينة: {visionResults.length} من {visionTotalFrames} إطارًا · {detectedCount} رصد عام. {savedAnalysisId?'حُفظ سجل الرصد محليًا على الجهاز.':'جارٍ حفظ سجل الرصد المحلي أو تعذر حفظه؛ راجع رسالة الحالة أعلاه.'} تكوّنت {temporalTrackCount} مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين. لا يوجد حكم تحكيمي.</Text>:null}
-   {performanceSummary?<View style={{backgroundColor:'#0B1422',borderRadius:12,padding:12,gap:5}}><Text style={{color:C.cyan,fontWeight:'900',fontSize:11}}>LOCAL PERFORMANCE · قياس هذه العينة</Text><Text style={{color:C.white,fontSize:11}}>متوسط الاستدلال: {performanceSummary.meanInferenceMs.toFixed(1)} ms · P95: {performanceSummary.p95InferenceMs.toFixed(1)} ms</Text><Text style={{color:C.white,fontSize:11}}>إجمالي زمن الاستدلال: {performanceSummary.totalInferenceMs.toFixed(1)} ms · زمن المسار: {performanceSummary.pipelineElapsedMs} ms</Text><Text style={{color:C.white,fontSize:11}}>معدل معالجة العينة: {performanceSummary.sampledInferenceFps?.toFixed(2)??'—'} إطار/ثانية · عدد الإطارات: {performanceSummary.measuredFrames}</Text><Text style={{color:C.muted,fontSize:9}}>قياس تشغيل محلي لهذه العينة والجهاز فقط؛ لا يمثل دقة النموذج أو أداء كل الهواتف.</Text></View>:null}
+   {candidateScan?<View style={[panel,{borderColor:'#57452A'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>AUTOMATIC EVENT TRIAGE · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:15,fontWeight:'900'}}>فحص مرشحات الوقائع وإعادة المسح المكثف</Text><Text style={{color:C.white,fontSize:11}}>حالة الفحص: {candidateScan.status==='CANDIDATE_WINDOWS_FOUND'?'تم العثور على مرشحات قرب بصري':'لم تظهر مرشحات قرب في العينة'}</Text><Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>عدد المرشحات: {candidateScan.candidates.length} · ليست مخالفات مؤكدة أو لمسات كرة.</Text>{candidateScan.candidates.slice(0,12).map(candidate=><Text key={candidate.candidateId} style={{color:C.muted,fontSize:10}}>• {candidate.candidateType==='PERSON_PROXIMITY_CANDIDATE'?'تقارب بين شخصين':'كرة بالقرب من شخص'} · {candidate.timestampSeconds.toFixed(2)} ثانية · ثقة كشف العناصر {Math.round(candidate.confidence*100)}%</Text>)}{denseScan?<><Text style={{color:C.mint,fontSize:11,fontWeight:'900'}}>إعادة المسح المكثف: {denseScan.status}</Text><Text style={{color:C.white,fontSize:10}}>نوافذ: {denseScan.windows.length} · إطارات مفكوكة: {denseScan.totalDecodedFrames} · زمن الاستدلال: {denseScan.totalInferenceMs.toFixed(1)} ms</Text></>:candidateScan.candidates.length===0?<Text style={{color:C.muted,fontSize:10}}>لم تُشغّل إعادة المسح المكثف لعدم وجود مرشحات في العينة الأولية.</Text>:<Text style={{color:C.amber,fontSize:10}}>إعادة المسح المكثف قيد التنفيذ أو لم تكتمل.</Text>}<Text style={{color:C.amber,fontSize:9,lineHeight:16}}>هذه مؤشرات تقريب هندسي لصناديق الرصد العامة فقط؛ لا تثبت تلامسًا أو مخالفة أو تسللًا. الإطارات المؤقتة تُحذف بعد كل نافذة، ولا يصدر أي قرار تحكيمي.</Text></View>:null}
+    {temporalTracking?<View style={{backgroundColor:'#0B1422',borderColor:'#31516C',borderWidth:1,borderRadius:12,padding:12,gap:7}}>
+     <Text style={{color:C.cyan,fontWeight:'900',fontSize:11}}>TEMPORAL MOTION EVIDENCE · تحليل حركة بصري محلي</Text>
+     <Text style={{color:C.white,fontSize:11}}>مسارات مؤقتة: {temporalTracking.tracks.length} · لا تمثل هويات لاعبين.</Text>
+     {temporalTracking.tracks.slice(0,16).map(track=><View key={track.id} style={{borderTopWidth:1,borderTopColor:C.line,paddingTop:7,gap:3}}>
+      <Text style={{color:C.white,fontSize:10,fontWeight:'900'}}>{track.id} · {track.label==='sports ball'?'كرة مرصودة':'شخص مرصود'} · {track.observationCount} مشاهدات</Text>
+      {track.motion.status==='IMAGE_PLANE_MOTION_ESTIMATE_ONLY'
+       ?<Text style={{color:C.mint,fontSize:10}}>تقدير حركة الصورة: X {track.motion.velocityXPerSecond.toFixed(3)} /ث · Y {track.motion.velocityYPerSecond.toFixed(3)} /ث · سرعة بصرية {track.motion.speedNormalizedPerSecond.toFixed(3)} /ث · اتجاه {track.motion.directionDegrees.toFixed(0)}° · عينات PTS فعلية {track.motion.sampleCount}</Text>
+       :<Text style={{color:C.amber,fontSize:10}}>لا يكفي عدد التوقيتات الفعلية لحساب الحركة ({track.motion.sampleCount} عينة فعلية؛ يلزم 3 على الأقل).</Text>}
+     </View>)}
+     {fragmentationDiagnostics.length>0?<View style={{backgroundColor:'#241D13',borderColor:'#70522E',borderWidth:1,borderRadius:10,padding:10,gap:5}}>
+      <Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>POSSIBLE TRACKLET BREAKS · تنبيهات انقطاع المسار</Text>
+      <Text style={{color:C.white,fontSize:10}}>تنبيهات محتملة: {fragmentationDiagnostics.length} · لم يتم دمج المسارات تلقائيًا.</Text>
+      {fragmentationDiagnostics.slice(0,8).map((item,index)=><Text key={index} style={{color:C.muted,fontSize:9}}>• {item.previousTrackId} ← {item.newTrackId} · {item.reason==='TEMPORAL_GAP_EXCEEDED'?'فجوة زمنية أكبر من حد الربط':'تجاوز حد القرب المكاني'} · {item.timestampSeconds.toFixed(2)} ث · مسافة مركزية {item.centerDistance.toFixed(3)}</Text>)}
+      <Text style={{color:C.amber,fontSize:9,lineHeight:14}}>هذه تنبيهات مراجعة لاحتمال انقسام مسار واحد إلى مسارين؛ لا تثبت أن الجسم واحد، وقد تكون أجسامًا مختلفة. غياب التنبيه لا يثبت صحة التتبع.</Text>
+     </View>:null}
+     <Text style={{color:C.muted,fontSize:9,lineHeight:15}}>تقدير الحركة في مستوى الصورة وبإحداثيات مطبّعة فقط، وليس سرعة حقيقية على أرض الملعب أو مسارًا مستمرًا. لا يُستخدم لإثبات مخالفة أو هوية أو قرار تحكيمي.</Text>
+    </View>:null}
+    {performanceSummary?<View style={{backgroundColor:'#0B1422',borderRadius:12,padding:12,gap:5}}><Text style={{color:C.cyan,fontWeight:'900',fontSize:11}}>LOCAL PERFORMANCE · قياس هذه العينة</Text><Text style={{color:C.white,fontSize:11}}>متوسط الاستدلال: {performanceSummary.meanInferenceMs.toFixed(1)} ms · P95: {performanceSummary.p95InferenceMs.toFixed(1)} ms</Text><Text style={{color:C.white,fontSize:11}}>إجمالي زمن الاستدلال: {performanceSummary.totalInferenceMs.toFixed(1)} ms · زمن المسار: {performanceSummary.pipelineElapsedMs} ms</Text><Text style={{color:C.white,fontSize:11}}>معدل معالجة العينة: {performanceSummary.sampledInferenceFps?.toFixed(2)??'—'} إطار/ثانية · عدد الإطارات: {performanceSummary.measuredFrames}</Text><Text style={{color:C.muted,fontSize:9}}>قياس تشغيل محلي لهذه العينة والجهاز فقط؛ لا يمثل دقة النموذج أو أداء كل الهواتف.</Text></View>:null}
    {savedAnalysisId?<Link href="/(tabs)/report" style={{color:C.mint,fontWeight:'900'}}>فتح سجل التحليلات والتقارير المحلية ←</Link>:null}
   </View>
   {timelineEntries.length>0?<View style={[panel,{borderColor:'#31516C'}]}>
@@ -394,12 +389,18 @@ export default function AnalysisRoomScreen(){
    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:C.white,fontWeight:'900'}}>الإطار {index+1}</Text><View style={{alignItems:'flex-end',gap:2}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'800'}}>{frame.timestampSeconds.toFixed(2)} ثانية</Text><Text style={{color:frame.timestampBasis==='actual'?C.mint:C.amber,fontSize:8,fontWeight:'800'}}>{frame.timestampBasis==='actual'?'توقيت فعلي من المشغل':'توقيت مطلوب للاستخراج'}</Text></View></View>
    <View style={{width:'100%',aspectRatio:frame.width/frame.height,position:'relative',overflow:'hidden',borderRadius:12,backgroundColor:'#03060B'}}>
     <Image source={{uri:frame.uri}} resizeMode="stretch" style={{width:'100%',height:'100%'}}/>
-    {result.detections.map((detection,detectionIndex)=><View key={detectionIndex} style={{position:'absolute',left:(detection.x*100)+'%',top:(detection.y*100)+'%',width:(detection.width*100)+'%',height:(detection.height*100)+'%',borderWidth:2,borderColor:detection.label==='sports ball'?C.amber:C.mint,borderRadius:3}}/>)}
+    {(trackletPathSegments[String(frame.index)]??[]).map((segment,segmentIndex)=>{
+     const x1=segment.from.x*frame.width,y1=segment.from.y*frame.height;
+     const x2=segment.to.x*frame.width,y2=segment.to.y*frame.height;
+     const length=Math.hypot(x2-x1,y2-y1),angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+     return <View key={segment.trackId+'-'+segmentIndex} pointerEvents="none" style={{position:'absolute',left:(((x1+x2)/2-length/2)/frame.width*100)+'%',top:(((y1+y2)/2)/frame.height*100)+'%',width:(length/frame.width*100)+'%',height:2,backgroundColor:segment.label==='sports ball'?C.amber:C.cyan,opacity:0.9,transform:[{rotate:angle+'deg'}]}}/>;
+    })}
+    {result.detections.map((detection,detectionIndex)=>{const trackId=trackletObservationIndex.get(`${frame.index}:${detectionIndex}`);return <View key={detectionIndex} style={{position:'absolute',left:(detection.x*100)+'%',top:(detection.y*100)+'%',width:(detection.width*100)+'%',height:(detection.height*100)+'%',borderWidth:2,borderColor:detection.label==='sports ball'?C.amber:C.mint,borderRadius:3}}>{trackId?<Text style={{position:'absolute',left:-2,top:-19,backgroundColor:'#102A3B',color:C.white,fontSize:8,fontWeight:'900',paddingHorizontal:4,paddingVertical:2,borderRadius:4}}>{trackId}</Text>:null}</View>;})}
    </View>
    {result.detections.length===0?<Text style={{color:C.muted,fontSize:11}}>لم تُرصد عناصر أعلى من عتبة الثقة في هذا الإطار.</Text>:result.detections.map((detection,detectionIndex)=><Text key={detectionIndex} style={{color:C.white,fontSize:11}}>{detection.label} · {Math.round(detection.score*100)}% {detection.label==='sports ball'?'· كرة رياضية (رصد عام)':''}</Text>)}
-   <Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
+   <Text style={{color:C.cyan,fontSize:9}}>المسار المرئي: {(trackletPathSegments[String(frame.index)]??[]).length} مقطعًا بصريًا مرتبطًا بتوقيت PTS فعلي.</Text><Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
   </View>)}
-  <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، أدلة هندسية مناسبة، واختبارات مستقلة بمراجعة حكام.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
+  <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، وأدلة هندسية مناسبة، واجتياز اختبارات تحقق مستقلة قبل تفعيل أي قرار آلي.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
   <View style={{gap:7}}><Text style={{color:C.muted,fontSize:10,textAlign:'center'}}>NOVA REF · TRUTH IN EVERY DETAIL. FAIRNESS IN EVERY DECISION.</Text><Link href="/(tabs)/case" style={{color:C.mint,textAlign:'center',fontWeight:'900'}}>إضافة فيديو جديد ←</Link></View>
  </ScrollView>;
 }
