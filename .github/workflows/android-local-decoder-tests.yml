@@ -1,0 +1,98 @@
+name: NOVA REF local Android video decoder tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/local-pts-frame-decoder]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-ref-local-decoder-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-video-decoder:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install app dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate Android project
+        run: npx expo prebuild --clean --platform android
+
+      - name: Install FFmpeg and generate synthetic MP4/MOV/WebM fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          FIXTURES=android/app/src/androidTest/assets
+          mkdir -p "$FIXTURES"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart -y "$FIXTURES/decoder-fixture.mp4"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libx264 -pix_fmt yuv420p -f mov -y "$FIXTURES/decoder-fixture.mov"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libvpx -deadline realtime -cpu-used 8 -b:v 300k -pix_fmt yuv420p -f webm -y "$FIXTURES/decoder-fixture.webm"
+          for fixture in "$FIXTURES"/*; do
+            test -s "$fixture"
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of compact=p=0:nk=1 "$fixture"
+            sha256sum "$fixture"
+          done
+
+      - name: Prepare local native instrumentation tests
+        run: bash .github/scripts/prepare-android-vision-instrumented-test.sh
+
+      - name: Install and verify pinned offline model
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET_DIR=modules/nova-ref-vision/android/src/main/assets
+          mkdir -p "$ASSET_DIR"
+          curl --fail --location --retry 3 --retry-all-errors "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite" --output "$ASSET_DIR/efficientdet_lite0_int8.tflite"
+          echo "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb  $ASSET_DIR/efficientdet_lite0_int8.tflite" | sha256sum --check -
+
+      - name: Enable Android emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+
+      - name: Run local decoder and MediaPipe instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: cd android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
+
+      - name: Upload instrumentation reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nova-ref-local-decoder-instrumentation
+          path: android/app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+          retention-days: 14
