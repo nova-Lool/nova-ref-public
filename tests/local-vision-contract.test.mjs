@@ -221,7 +221,7 @@ test("Android decoder workflow compiles and runs decoder tests with an x86_64 Me
   assert.match(prepare, /cp "\$DECODER_TEST_SOURCE" "\$DECODER_TEST_DEST"/);
   assert.match(prepare, /test -s "\$DECODER_TEST_DEST"/);
   assert.ok(moduleGradle.includes("tasks-vision:0.10.29"));
-  assert.ok(workflow.includes("tasks-vision:0.10.29"));
+  assert.match(workflow, /lib\/x86_64\/libmediapipe_tasks_vision_jni\.so/);
   assert.match(workflow, /jni\/x86_64\/libmediapipe_tasks_vision_jni\.so/);
   assert.match(workflow, /assembleDebugAndroidTest/);
 });
