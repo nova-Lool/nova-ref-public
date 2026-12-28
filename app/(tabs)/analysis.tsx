@@ -4,7 +4,7 @@ import {useFocusEffect,Link} from 'expo-router';
 import {listLocalEvidence,verifyLocalEvidence,type SavedEvidenceFrame,type SavedEvidenceSummary} from '../../src/evidence/localEvidenceStore';
 import {listLocalAnalyses,type LocalAnalysisRecord} from '../../src/evidence/localAnalysisStore';
 import {detectLocalFrame,getLocalVisionStatus,type LocalFrameDetectionResult,type LocalVisionStatus} from '../../src/vision/localObjectDetection';
-import {decodeNextLocalEvidenceBatch} from '../../src/evidence/localVideoDecodePipeline';
+import {cancelLocalVideoAnalysis,decodeNextLocalEvidenceBatch} from '../../src/evidence/localVideoDecodePipeline';
 import {saveLocalAnalysis} from '../../src/evidence/localAnalysisStore';
 import {buildTemporalTracklets,summarizeFramePerformance} from '../../src/vision/temporalDetectionTracker.mjs';
 import {evaluateDecisionReadiness, type IncidentType} from '../../src/referee/decisionEvidenceGate.mjs';
@@ -248,6 +248,9 @@ export default function AnalysisRoomScreen(){
    setSavedAnalysisId(saved.id);setFailedPhase(null);
   }catch(e){
    const message=e instanceof Error?e.message:'تعذر إكمال مسار التحليل المحلي.';
+   if(message==='ANALYSIS_CANCELLED_BY_USER'){
+    try{await cancelLocalVideoAnalysis(current.id);}catch(cleanupError){setError('تم الإيقاف، لكن تعذر تأكيد تنظيف ملفات الإطارات المؤقتة: '+(cleanupError instanceof Error?cleanupError.message:'UNKNOWN_CLEANUP_ERROR'));}
+   }
    setFailedPhase(activePhase);
    setError(message==='ANALYSIS_CANCELLED_BY_USER'?'تم إيقاف الرصد بأمان. لم يتم حفظ نتيجة جزئية على أنها مكتملة.':message);
   }finally{cancelRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');}
