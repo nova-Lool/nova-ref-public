@@ -17,7 +17,7 @@ const development = readFileSync(new URL("../.github/workflows/android-developme
 test("the Android local module is registered through Expo autolinking", () => {
   assert.deepEqual(moduleConfig.platforms, ["android"]);
   assert.deepEqual(moduleConfig.android.modules, ["com.novaref.vision.NovaRefVisionModule"]);
-  assert.match(androidBuild, /com\.google\.mediapipe:tasks-vision:0\.10\.26/);
+  assert.match(androidBuild, /com\.google\.mediapipe:tasks-vision:0\\.10\\.29/);
 });
 
 test("native inference loads the pinned offline model and runs MediaPipe ObjectDetector", () => {
@@ -164,7 +164,7 @@ test("decoder regression coverage includes 90/180/270 rotation, long-video PSS a
   const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
   for (const rotation of [90, 180, 270]) {
     assert.ok(decoderTest.includes("decoder-fixture-rot" + rotation + ".mp4"));
-    assert.ok(workflow.includes("decoder-fixture-rot" + rotation + ".mp4"));
+    assert.match(workflow, /decoder-fixture-rot\\$\\{rotation\\}\\.mp4/);
   }
   assert.match(decoderTest, /boundsMemoryDuringLongVideoBatchDecoding/);
   assert.match(decoderTest, /NOVA_REF_MEMORY/);
