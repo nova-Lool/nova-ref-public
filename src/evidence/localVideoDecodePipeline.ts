@@ -5,7 +5,7 @@ import {
   updateLocalAnalysisJob,
   type LocalAnalysisJob,
 } from './localAnalysisJobStore';
-import { decodeLocalVideoFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
+import { decodeLocalVideoFrames, deleteLocalDecodedFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -162,4 +162,18 @@ export async function decodeNextLocalEvidenceBatch(
     rotationDegrees: batch.rotationDegrees,
     frames: persistedFrames,
   };
+}
+
+
+/** Mark an interrupted local job cancelled and remove only its private decoded frames. */
+export async function cancelLocalVideoAnalysis(evidenceId: string): Promise<void> {
+  const jobId = `job-${evidenceId}`;
+  const job = await getLocalAnalysisJob(jobId);
+  if (job && !['COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(job.state)) {
+    await updateLocalAnalysisJob(job.id, job.revision, {
+      state: 'CANCELLED',
+      failureCode: 'ANALYSIS_CANCELLED_BY_USER',
+    });
+  }
+  await deleteLocalDecodedFrames(jobId);
 }
