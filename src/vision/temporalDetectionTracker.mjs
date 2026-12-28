@@ -63,6 +63,8 @@ export function buildTemporalTracklets(frames, options = {}) {
     });
   }
   const publicTracks = tracks.map(track => ({
+    motion: estimateImagePlaneMotion(track.observations),
+
     id: track.id,
     label: track.label,
     observationCount: track.observations.length,
@@ -81,6 +83,53 @@ export function buildTemporalTracklets(frames, options = {}) {
       'Occlusion, camera motion, perspective changes, and crossing objects can break or swap tracklets.',
       'Generic COCO detections do not establish contact, intent, a foul, offside, or any referee decision.',
     ],
+  };
+}
+
+/**
+ * Estimate image-plane motion only when at least three observations carry
+ * decoder-derived presentation timestamps. Requested extraction times are
+ * deliberately excluded: they are not reliable motion measurements.
+ */
+function estimateImagePlaneMotion(observations) {
+  const actual = observations.filter(item => item.timestampBasis === 'actual');
+  if (actual.length < 3) {
+    return { status: 'INSUFFICIENT_ACTUAL_TIMESTAMPS', sampleCount: actual.length,
+      coordinateSpace: 'NORMALIZED_IMAGE_PLANE_ONLY' };
+  }
+  const points = actual.map(item => {
+    const c = center(item.detection);
+    return { t: item.timestampSeconds, x: c.x, y: c.y };
+  });
+  const t0 = points[0].t;
+  const times = points.map(point => point.t - t0);
+  const meanT = times.reduce((sum, value) => sum + value, 0) / times.length;
+  const meanX = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+  const meanY = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+  const denominator = times.reduce((sum, value) => sum + (value - meanT) ** 2, 0);
+  const durationSeconds = points[points.length - 1].t - points[0].t;
+  if (!(durationSeconds > 0) || !(denominator > 0)) {
+    return { status: 'INSUFFICIENT_ACTUAL_TIMESTAMPS', sampleCount: actual.length,
+      coordinateSpace: 'NORMALIZED_IMAGE_PLANE_ONLY' };
+  }
+  const velocityXPerSecond = points.reduce((sum, point, index) =>
+    sum + (times[index] - meanT) * (point.x - meanX), 0) / denominator;
+  const velocityYPerSecond = points.reduce((sum, point, index) =>
+    sum + (times[index] - meanT) * (point.y - meanY), 0) / denominator;
+  const first = points[0], last = points[points.length - 1];
+  const displacementX = last.x - first.x;
+  const displacementY = last.y - first.y;
+  return {
+    status: 'IMAGE_PLANE_MOTION_ESTIMATE_ONLY',
+    sampleCount: actual.length,
+    durationSeconds,
+    velocityXPerSecond,
+    velocityYPerSecond,
+    speedNormalizedPerSecond: Math.hypot(velocityXPerSecond, velocityYPerSecond),
+    directionDegrees: (Math.atan2(velocityYPerSecond, velocityXPerSecond) * 180 / Math.PI + 360) % 360,
+    displacementX,
+    displacementY,
+    coordinateSpace: 'NORMALIZED_IMAGE_PLANE_ONLY',
   };
 }
 function center(d) { return { x: d.x + d.width / 2, y: d.y + d.height / 2 }; }
