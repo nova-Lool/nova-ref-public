@@ -41,7 +41,7 @@ test("stage 04 restores only a complete, provenance-checked persisted inference 
   assert.match(screen, /persistedInferenceComplete=savedAnalysis\?\.status==='OBJECT_DETECTION_COMPLETED'/);
   assert.match(screen, /savedAnalysis\.frames\.length===savedAnalysis\.frameCount/);
   assert.match(screen, /frame\.timestampBasis==='actual'/);
-  assert.match(screen, /persistedInferenceComplete\?'passed'/);
+  assert.match(screen, /liveInferenceComplete\|\|persistedInferenceComplete\?'passed'/);
   assert.match(screen, /استعادة سجل استدلال محلي مكتمل/);
 });
 
