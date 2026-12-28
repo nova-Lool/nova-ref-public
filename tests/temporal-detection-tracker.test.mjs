@@ -49,3 +49,34 @@ test('rejects missing or invalid performance measurements',()=>{
  assert.throws(()=>summarizeFramePerformance([],100),/INVALID_PERFORMANCE_MEASUREMENTS/);
  assert.throws(()=>summarizeFramePerformance([10,-1],100),/INVALID_PERFORMANCE_MEASUREMENTS/);
 });
+
+test('estimates image-plane motion only from three actual presentation timestamps',()=>{
+ const frames=[
+  {index:1,timestampSeconds:0,timestampBasis:'actual',detections:[det('person',.1)]},
+  {index:2,timestampSeconds:1,timestampBasis:'actual',detections:[det('person',.2)]},
+  {index:3,timestampSeconds:2,timestampBasis:'actual',detections:[det('person',.3)]},
+ ];
+ const track=buildTemporalTracklets(frames).tracks[0];
+ assert.equal(track.motion.status,'IMAGE_PLANE_MOTION_ESTIMATE_ONLY');
+ assert.equal(track.motion.sampleCount,3);
+ assert.ok(Math.abs(track.motion.velocityXPerSecond-.1)<1e-9);
+ assert.ok(Math.abs(track.motion.velocityYPerSecond)<1e-9);
+ assert.equal(track.motion.coordinateSpace,'NORMALIZED_IMAGE_PLANE_ONLY');
+});
+test('never estimates motion from requested extraction timestamps',()=>{
+ const r=buildTemporalTracklets([
+  frame(1,0,[det('person',.1)]),
+  frame(2,1,[det('person',.2)]),
+  frame(3,2,[det('person',.3)]),
+ ]);
+ assert.equal(r.tracks[0].motion.status,'INSUFFICIENT_ACTUAL_TIMESTAMPS');
+ assert.equal(r.tracks[0].motion.sampleCount,0);
+});
+test('requires at least three actual observations for motion estimation',()=>{
+ const r=buildTemporalTracklets([
+  {index:1,timestampSeconds:0,timestampBasis:'actual',detections:[det('person',.1)]},
+  {index:2,timestampSeconds:1,timestampBasis:'actual',detections:[det('person',.2)]},
+ ]);
+ assert.equal(r.tracks[0].motion.status,'INSUFFICIENT_ACTUAL_TIMESTAMPS');
+ assert.equal(r.tracks[0].motion.sampleCount,2);
+});
