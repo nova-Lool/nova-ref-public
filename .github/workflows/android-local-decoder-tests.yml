@@ -50,8 +50,12 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart -y "$FIXTURES/decoder-fixture.mp4"
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libx264 -pix_fmt yuv420p -f mov -y "$FIXTURES/decoder-fixture.mov"
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libvpx -deadline realtime -cpu-used 8 -b:v 300k -pix_fmt yuv420p -f webm -y "$FIXTURES/decoder-fixture.webm"
+          # MP4 display-matrix rotation metadata uses the opposite sign from
+          # Android MediaFormat.KEY_ROTATION. Invert the muxer metadata so the
+          # Android decoder fixtures exercise the requested clockwise angles.
           for rotation in 90 180 270; do
-            ffmpeg -hide_banner -loglevel error -i "$FIXTURES/decoder-fixture.mp4" -c copy -metadata:s:v:0 rotate="$rotation" -y "$FIXTURES/decoder-fixture-rot${rotation}.mp4"
+            metadata_rotation=$(( (360 - rotation) % 360 ))
+            ffmpeg -hide_banner -loglevel error -i "$FIXTURES/decoder-fixture.mp4" -c copy -metadata:s:v:0 rotate="$metadata_rotation" -y "$FIXTURES/decoder-fixture-rot${rotation}.mp4"
           done
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart -y "$FIXTURES/decoder-fixture-long.mp4"
           for fixture in "$FIXTURES"/*; do
