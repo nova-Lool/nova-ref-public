@@ -169,7 +169,7 @@ export async function decodeNextLocalEvidenceBatch(
 export async function cancelLocalVideoAnalysis(evidenceId: string): Promise<void> {
   const jobId = `job-${evidenceId}`;
   const job = await getLocalAnalysisJob(jobId);
-  if (job && !['COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(job.state)) {
+  if (job && !['INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(job.state)) {
     await updateLocalAnalysisJob(job.id, job.revision, {
       state: 'CANCELLED',
       failureCode: 'ANALYSIS_CANCELLED_BY_USER',
