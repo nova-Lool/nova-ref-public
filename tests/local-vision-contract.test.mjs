@@ -211,3 +211,17 @@ test("pause preserves resumable checkpoints while cancel removes temporary decod
   assert.match(screen, /PAUSE & RESUME/);
   assert.match(screen, /CANCEL & CLEAN/);
 });
+
+
+test("Android decoder workflow compiles and runs decoder tests with an x86_64 MediaPipe JNI runtime", () => {
+  const prepare = readFileSync(new URL("../.github/scripts/prepare-android-vision-instrumented-test.sh", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
+  const moduleGradle = readFileSync(new URL("../modules/nova-ref-vision/android/build.gradle", import.meta.url), "utf8");
+  assert.match(prepare, /DECODER_TEST_SOURCE="tests\/android\/LocalVideoDecoderInstrumentedTest\.kt"/);
+  assert.match(prepare, /cp "\$DECODER_TEST_SOURCE" "\$DECODER_TEST_DEST"/);
+  assert.match(prepare, /test -s "\$DECODER_TEST_DEST"/);
+  assert.match(moduleGradle, /tasks-vision:0\.10\.29/);
+  assert.match(workflow, /tasks-vision\/0\.10\.29/);
+  assert.match(workflow, /jni\/x86_64\/libmediapipe_tasks_vision_jni\.so/);
+  assert.match(workflow, /assembleDebugAndroidTest/);
+});
