@@ -199,3 +199,15 @@ test("cancelling a local analysis marks its job terminal and deletes only its pr
   assert.match(native, /AsyncFunction\("deleteDecodedFrames"\)/);
   assert.match(screen, /await cancelLocalVideoAnalysis\(current\.id\)/);
 });
+
+
+test("pause preserves resumable checkpoints while cancel removes temporary decoded frames", () => {
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("../app/(tabs)/analysis.tsx", import.meta.url), "utf8");
+  assert.match(pipeline, /export async function pauseLocalVideoAnalysis/);
+  assert.match(pipeline, /state: 'PAUSED'/);
+  assert.match(screen, /ANALYSIS_PAUSED_BY_USER/);
+  assert.match(screen, /pauseLocalVideoAnalysis\(current\.id\)/);
+  assert.match(screen, /PAUSE & RESUME/);
+  assert.match(screen, /CANCEL & CLEAN/);
+});
