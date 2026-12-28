@@ -144,8 +144,8 @@ test("Android decoder instrumentation covers local MP4, MOV, WebM, bounded resum
   const prepare = readFileSync(new URL("../.github/scripts/prepare-android-vision-instrumented-test.sh", import.meta.url), "utf8");
   const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
   for (const fixture of ["decoder-fixture.mp4", "decoder-fixture.mov", "decoder-fixture.webm"]) {
-    assert.match(decoderTest, new RegExp(fixture.replaceAll(".", "\\\\.")));
-    assert.match(workflow, new RegExp(fixture.replaceAll(".", "\\\\.")));
+    assert.ok(decoderTest.includes(fixture), `instrumentation test must cover ${fixture}`);
+    assert.ok(workflow.includes(fixture), `workflow must generate ${fixture}`);
   }
   assert.match(decoderTest, /LocalVideoFrameDecoder\.decode/);
   assert.match(decoderTest, /endOfStream/);
