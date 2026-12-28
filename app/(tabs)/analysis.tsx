@@ -6,7 +6,8 @@ import {listLocalAnalyses,type LocalAnalysisRecord} from '../../src/evidence/loc
 import {detectLocalFrame,getLocalVisionStatus,type LocalFrameDetectionResult,type LocalVisionStatus} from '../../src/vision/localObjectDetection';
 import {decodeNextLocalEvidenceBatch} from '../../src/evidence/localVideoDecodePipeline';
 import {saveLocalAnalysis} from '../../src/evidence/localAnalysisStore';
-import {buildTemporalTracklets,summarizeFramePerformance} from '../../src/vision/temporalDetectionTracker.mjs';
+import {buildTemporalTracklets,summarizeFramePerformance,type TemporalTracklets} from '../../src/vision/temporalDetectionTracker.mjs';
+import {buildTrackletObservationIndex} from '../../src/vision/trackletObservationIndex.mjs';
 import {evaluateDecisionReadiness, type IncidentType} from '../../src/referee/decisionEvidenceGate.mjs';
 import {describeDecisionReadiness, localizeEvidenceRequirement, localizeReadinessReason} from '../../src/referee/readinessPresentation.mjs';
 import {reconcileEvidenceSelection} from '../../src/evidence/newEvidenceSelection.mjs';
@@ -49,6 +50,7 @@ export default function AnalysisRoomScreen(){
  const [savedAnalysisId,setSavedAnalysisId]=useState<string|null>(null);
  const [savedAnalysis,setSavedAnalysis]=useState<LocalAnalysisRecord|null>(null);
  const [temporalTrackCount,setTemporalTrackCount]=useState(0);
+ const [temporalTracking,setTemporalTracking]=useState<TemporalTracklets|null>(null);
  const [performanceSummary,setPerformanceSummary]=useState<ReturnType<typeof summarizeFramePerformance>|null>(null);
  const [candidateScan,setCandidateScan]=useState<ReturnType<typeof scanCandidateWindows>|null>(null);
  const [denseScan,setDenseScan]=useState<DenseCandidateScanResult|null>(null);
@@ -80,7 +82,7 @@ export default function AnalysisRoomScreen(){
   if(previousSelectedRef.current===selected)return;
   previousSelectedRef.current=selected;
   setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};
-  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);
+  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
   setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');
  },[selected]);
  useEffect(()=>{
@@ -88,7 +90,9 @@ export default function AnalysisRoomScreen(){
   let active=true;
   void listLocalAnalyses().then(records=>{
    if(!active)return;
-   setSavedAnalysis(records.find(record=>record.evidenceId===selected)??null);
+   const record=records.find(item=>item.evidenceId===selected)??null;
+   setSavedAnalysis(record);setTemporalTracking(record?.temporalTracking??null);
+   setTemporalTrackCount(record?.temporalTracking?.tracks.length??0);
   }).catch(()=>{if(active)setSavedAnalysis(null);});
   return()=>{active=false;};
  },[selected]);
@@ -114,7 +118,7 @@ export default function AnalysisRoomScreen(){
    :integrityStatus==='running'
     ?{label:'جارٍ التحقق من البصمات…',detail:'يُعاد حساب SHA-256 للفيديو الأصلي والإطارات قبل تشغيل أي رصد.',tone:C.cyan}
     :{label:'لم يبدأ التحقق بعد',detail:'وجود بصمة محفوظة لا يعني أنها تحققت. شغّل الفحص المحلي أولًا؛ لا تُعرض سلامة الأدلة على أنها مؤكدة قبل اكتماله.',tone:C.amber};
- const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');};
+ const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');};
  const runAutomaticLocalPipeline=async()=>{
   if(!current||visionBusy||audit==='running')return;
   const pipelineStartedAt=Date.now();
@@ -160,8 +164,8 @@ export default function AnalysisRoomScreen(){
    }
    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
    activePhase='tracking';setPipelinePhase('tracking');
-   const temporalTracking=buildTemporalTracklets(completed.map(({frame,result},index)=>({index:index+1,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
-   setTemporalTrackCount(temporalTracking.tracks.length);
+   const temporalTracking=buildTemporalTracklets(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
+   setTemporalTrackCount(temporalTracking.tracks.length);setTemporalTracking(temporalTracking);
    const sparseCandidates=scanCandidateWindows(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
    setCandidateScan(sparseCandidates);
    let denseResult:DenseCandidateScanResult|null=null;
@@ -225,7 +229,7 @@ export default function AnalysisRoomScreen(){
     sourceVideoSha256:current.sha256,
     frames:completed.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,sha256:frame.sha256,result})),
    });
-   setSavedAnalysisId(saved.id);setFailedPhase(null);
+   setSavedAnalysisId(saved.id);setSavedAnalysis(saved);setFailedPhase(null);
   }catch(e){
    const message=e instanceof Error?e.message:'تعذر إكمال مسار التحليل المحلي.';
    setFailedPhase(activePhase);
@@ -256,6 +260,7 @@ export default function AnalysisRoomScreen(){
   ?visionResults.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections}))
   :savedAnalysis?.frames??[];
  const timelineEntries=buildEvidenceTimelineEntries(timelineFrames);
+ const trackletObservationIndex=buildTrackletObservationIndex(temporalTracking);
  return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:C.bg}} contentContainerStyle={{padding:19,paddingTop:56,paddingBottom:42,gap:16}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.mint}/>}>
   <View style={{gap:5}}><Text style={{color:C.mint,fontSize:10,fontWeight:'900',letterSpacing:2}}>NOVA REF / LOCAL ANALYSIS ROOM</Text><Text style={{color:C.white,fontSize:27,fontWeight:'900'}}>غرفة التحليل المحلية</Text><Text style={{color:C.muted,fontSize:12,lineHeight:20}}>مشاهدة الأدلة والرصد البصري على الهاتف. لا يغادر الفيديو أو الإطارات هذا الجهاز.</Text></View>
   <View style={{backgroundColor:'#102923',borderColor:'#32645D',borderWidth:1,borderRadius:16,padding:14,gap:5}}><Text style={{color:C.mint,fontWeight:'900'}}>LOCAL-ONLY EVIDENCE BOUNDARY</Text><Text style={{color:C.white,fontSize:11,lineHeight:19}}>يعمل الرصد داخل Android على الإطارات المحفوظة محليًا. لا توجد اتصالات Supabase أو Gemini أو خدمات شبكية في مسار الفيديو. الرصد العام ليس حكمًا تحكيميًا.</Text></View>
@@ -338,7 +343,7 @@ export default function AnalysisRoomScreen(){
    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:C.white,fontWeight:'900'}}>الإطار {index+1}</Text><View style={{alignItems:'flex-end',gap:2}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'800'}}>{frame.timestampSeconds.toFixed(2)} ثانية</Text><Text style={{color:frame.timestampBasis==='actual'?C.mint:C.amber,fontSize:8,fontWeight:'800'}}>{frame.timestampBasis==='actual'?'توقيت فعلي من المشغل':'توقيت مطلوب للاستخراج'}</Text></View></View>
    <View style={{width:'100%',aspectRatio:frame.width/frame.height,position:'relative',overflow:'hidden',borderRadius:12,backgroundColor:'#03060B'}}>
     <Image source={{uri:frame.uri}} resizeMode="stretch" style={{width:'100%',height:'100%'}}/>
-    {result.detections.map((detection,detectionIndex)=><View key={detectionIndex} style={{position:'absolute',left:(detection.x*100)+'%',top:(detection.y*100)+'%',width:(detection.width*100)+'%',height:(detection.height*100)+'%',borderWidth:2,borderColor:detection.label==='sports ball'?C.amber:C.mint,borderRadius:3}}/>)}
+    {result.detections.map((detection,detectionIndex)=>{const trackId=trackletObservationIndex.get(`${frame.index}:${detectionIndex}`);return <View key={detectionIndex} style={{position:'absolute',left:(detection.x*100)+'%',top:(detection.y*100)+'%',width:(detection.width*100)+'%',height:(detection.height*100)+'%',borderWidth:2,borderColor:detection.label==='sports ball'?C.amber:C.mint,borderRadius:3}}>{trackId?<Text style={{position:'absolute',left:-2,top:-19,backgroundColor:'#102A3B',color:C.white,fontSize:8,fontWeight:'900',paddingHorizontal:4,paddingVertical:2,borderRadius:4}}>{trackId}</Text>:null}</View>;})}
    </View>
    {result.detections.length===0?<Text style={{color:C.muted,fontSize:11}}>لم تُرصد عناصر أعلى من عتبة الثقة في هذا الإطار.</Text>:result.detections.map((detection,detectionIndex)=><Text key={detectionIndex} style={{color:C.white,fontSize:11}}>{detection.label} · {Math.round(detection.score*100)}% {detection.label==='sports ball'?'· كرة رياضية (رصد عام)':''}</Text>)}
    <Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
