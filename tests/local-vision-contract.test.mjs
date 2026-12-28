@@ -37,6 +37,14 @@ test("model preflight passes only after the native on-device detector initialize
   assert.match(screen, /تم تحميل ملف النموذج وتهيئة محرك MediaPipe فعليًا على الجهاز/);
 });
 
+test("stage 04 restores only a complete, provenance-checked persisted inference record", () => {
+  assert.match(screen, /persistedInferenceComplete=savedAnalysis\?\.status==='OBJECT_DETECTION_COMPLETED'/);
+  assert.match(screen, /savedAnalysis\.frames\.length===savedAnalysis\.frameCount/);
+  assert.match(screen, /frame\.timestampBasis==='actual'/);
+  assert.match(screen, /persistedInferenceComplete\?'passed'/);
+  assert.match(screen, /استعادة سجل استدلال محلي مكتمل/);
+});
+
 test("native results are generic person/ball observations with frame provenance", () => {
   assert.match(native, /categoryName\(\) == "person"/);
   assert.match(native, /categoryName\(\) == "sports ball"/);
