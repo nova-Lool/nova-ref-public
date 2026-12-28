@@ -50,6 +50,10 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart -y "$FIXTURES/decoder-fixture.mp4"
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libx264 -pix_fmt yuv420p -f mov -y "$FIXTURES/decoder-fixture.mov"
           ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 3 -an -c:v libvpx -deadline realtime -cpu-used 8 -b:v 300k -pix_fmt yuv420p -f webm -y "$FIXTURES/decoder-fixture.webm"
+          for rotation in 90 180 270; do
+            ffmpeg -hide_banner -loglevel error -i "$FIXTURES/decoder-fixture.mp4" -c copy -metadata:s:v:0 rotate="$rotation" -y "$FIXTURES/decoder-fixture-rot${rotation}.mp4"
+          done
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x240:rate=10" -t 60 -an -c:v libx264 -pix_fmt yuv420p -movflags +faststart -y "$FIXTURES/decoder-fixture-long.mp4"
           for fixture in "$FIXTURES"/*; do
             test -s "$fixture"
             ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of compact=p=0:nk=1 "$fixture"
