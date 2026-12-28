@@ -180,6 +180,18 @@ object LocalVideoFrameDecoder {
   }
 
 
+  fun deleteJob(context: Context, jobId: String): Boolean {
+    require(jobId.matches(Regex("job-case-[a-z0-9-]+"))) { "INVALID_LOCAL_ANALYSIS_JOB_ID" }
+    val root = File(context.filesDir, "nova-ref-decoded-frames").canonicalFile
+    if (!root.exists()) return true
+    require(root.isDirectory) { "INVALID_FRAME_ROOT" }
+    val outputDir = File(root, jobId).canonicalFile
+    require(outputDir.path.startsWith(root.path + File.separator)) { "INVALID_FRAME_OUTPUT_PATH" }
+    if (!outputDir.exists()) return true
+    require(outputDir.isDirectory) { "INVALID_FRAME_OUTPUT_DIRECTORY" }
+    return outputDir.deleteRecursively()
+  }
+
   fun resolve(context: Context, jobId: String, frameFileNames: List<String>): List<Map<String, Any>> {
     require(jobId.matches(Regex("job-case-[a-z0-9-]+"))) { "INVALID_LOCAL_ANALYSIS_JOB_ID" }
     require(frameFileNames.size <= 500) { "INVALID_FRAME_LIST_LIMIT" }
