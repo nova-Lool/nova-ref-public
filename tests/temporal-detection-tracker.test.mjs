@@ -100,3 +100,30 @@ test('reports near-tied detection competition for one track',()=>{
 test('rejects invalid ambiguity margin',()=>{
  assert.throws(()=>buildTemporalTracklets([], {ambiguityMargin:-.1}),/INVALID_TRACKING_OPTIONS/);
 });
+
+test('flags a possible tracklet break after a long gap near the prior position',()=>{
+ const r=buildTemporalTracklets([
+  frame(1,1,[det('person',.2)]),
+  frame(2,5,[det('person',.21)]),
+ ]);
+ const item=r.associationDiagnostics.find(value=>value.type==='POSSIBLE_TRACKLET_FRAGMENTATION');
+ assert.equal(item?.reason,'TEMPORAL_GAP_EXCEEDED');
+ assert.equal(item?.previousTrackId,'track-0001');
+ assert.equal(item?.newTrackId,'track-0002');
+});
+test('flags a nearby spatial gate break without merging the tracklets',()=>{
+ const r=buildTemporalTracklets([
+  frame(1,1,[det('person',.1)]),
+  frame(2,2,[det('person',.36)]),
+ ],{maxCenterDistance:.16,minIoU:.02});
+ const item=r.associationDiagnostics.find(value=>value.type==='POSSIBLE_TRACKLET_FRAGMENTATION');
+ assert.equal(item?.reason,'SPATIAL_ASSOCIATION_GATE_EXCEEDED');
+ assert.equal(r.tracks.length,2);
+});
+test('does not label distant unrelated detections as fragmentation',()=>{
+ const r=buildTemporalTracklets([
+  frame(1,1,[det('person',.1)]),
+  frame(2,2,[det('person',.8)]),
+ ]);
+ assert.equal(r.associationDiagnostics.some(value=>value.type==='POSSIBLE_TRACKLET_FRAGMENTATION'),false);
+});
