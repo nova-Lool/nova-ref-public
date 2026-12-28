@@ -225,3 +225,12 @@ test("Android decoder workflow compiles and runs decoder tests with an x86_64 Me
   assert.match(workflow, /jni\/x86_64\/libmediapipe_tasks_vision_jni\.so/);
   assert.match(workflow, /assembleDebugAndroidTest/);
 });
+
+
+test("cancel after decoder completion transitions the job before deleting its frames", () => {
+  const jobs = readFileSync(new URL("../src/evidence/localAnalysisJobStore.ts", import.meta.url), "utf8");
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  assert.match(jobs, /COMPLETED:\s*\['CANCELLED'\]/);
+  assert.match(jobs, /current\.state === 'COMPLETED' && update\.state === 'CANCELLED'/);
+  assert.match(pipeline, /if \(job && !\['INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'\]\.includes\(job\.state\)\)/);
+});
