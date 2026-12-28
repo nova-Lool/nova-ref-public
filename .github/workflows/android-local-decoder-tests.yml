@@ -106,7 +106,10 @@ jobs:
           emulator-boot-timeout: 600
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: cd android && ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
+          script: |
+            cd android
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace --max-workers=2
+            grep -R -q "LocalVideoDecoderInstrumentedTest" app/build/reports/androidTests/connected/debug
 
       - name: Upload instrumentation reports
         if: ${{ always() }}
