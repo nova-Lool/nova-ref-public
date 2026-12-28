@@ -8,6 +8,7 @@ import {decodeNextLocalEvidenceBatch} from '../../src/evidence/localVideoDecodeP
 import {saveLocalAnalysis} from '../../src/evidence/localAnalysisStore';
 import {buildTemporalTracklets,summarizeFramePerformance,type TemporalTracklets} from '../../src/vision/temporalDetectionTracker.mjs';
 import {buildTrackletObservationIndex} from '../../src/vision/trackletObservationIndex.mjs';
+import {buildTrackletPathTrails} from '../../src/vision/trackletPathTrails.mjs';
 import {evaluateDecisionReadiness, type IncidentType} from '../../src/referee/decisionEvidenceGate.mjs';
 import {describeDecisionReadiness, localizeEvidenceRequirement, localizeReadinessReason} from '../../src/referee/readinessPresentation.mjs';
 import {reconcileEvidenceSelection} from '../../src/evidence/newEvidenceSelection.mjs';
@@ -261,6 +262,9 @@ export default function AnalysisRoomScreen(){
   :savedAnalysis?.frames??[];
  const timelineEntries=buildEvidenceTimelineEntries(timelineFrames);
  const trackletObservationIndex=buildTrackletObservationIndex(temporalTracking);
+ const trackletPathTrails=buildTrackletPathTrails(temporalTracking);
+ type TrackletPathSegment={trackId:string;label:string;from:{x:number;y:number};to:{x:number;y:number};fromTimestampSeconds:number;toTimestampSeconds:number;gapSeconds:number};
+ const trackletPathSegments=trackletPathTrails.segmentsByFrame as Record<string,TrackletPathSegment[]>;
  const fragmentationDiagnostics=temporalTracking?.associationDiagnostics.filter(item=>item.type==='POSSIBLE_TRACKLET_FRAGMENTATION')??[];
  return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:C.bg}} contentContainerStyle={{padding:19,paddingTop:56,paddingBottom:42,gap:16}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.mint}/>}>
   <View style={{gap:5}}><Text style={{color:C.mint,fontSize:10,fontWeight:'900',letterSpacing:2}}>NOVA REF / LOCAL ANALYSIS ROOM</Text><Text style={{color:C.white,fontSize:27,fontWeight:'900'}}>غرفة التحليل المحلية</Text><Text style={{color:C.muted,fontSize:12,lineHeight:20}}>مشاهدة الأدلة والرصد البصري على الهاتف. لا يغادر الفيديو أو الإطارات هذا الجهاز.</Text></View>
@@ -361,10 +365,16 @@ export default function AnalysisRoomScreen(){
    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:C.white,fontWeight:'900'}}>الإطار {index+1}</Text><View style={{alignItems:'flex-end',gap:2}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'800'}}>{frame.timestampSeconds.toFixed(2)} ثانية</Text><Text style={{color:frame.timestampBasis==='actual'?C.mint:C.amber,fontSize:8,fontWeight:'800'}}>{frame.timestampBasis==='actual'?'توقيت فعلي من المشغل':'توقيت مطلوب للاستخراج'}</Text></View></View>
    <View style={{width:'100%',aspectRatio:frame.width/frame.height,position:'relative',overflow:'hidden',borderRadius:12,backgroundColor:'#03060B'}}>
     <Image source={{uri:frame.uri}} resizeMode="stretch" style={{width:'100%',height:'100%'}}/>
+    {(trackletPathSegments[String(frame.index)]??[]).map((segment,segmentIndex)=>{
+     const x1=segment.from.x*frame.width,y1=segment.from.y*frame.height;
+     const x2=segment.to.x*frame.width,y2=segment.to.y*frame.height;
+     const length=Math.hypot(x2-x1,y2-y1),angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+     return <View key={segment.trackId+'-'+segmentIndex} pointerEvents="none" style={{position:'absolute',left:(((x1+x2)/2-length/2)/frame.width*100)+'%',top:(((y1+y2)/2)/frame.height*100)+'%',width:(length/frame.width*100)+'%',height:2,backgroundColor:segment.label==='sports ball'?C.amber:C.cyan,opacity:0.9,transform:[{rotate:angle+'deg'}]}}/>;
+    })}
     {result.detections.map((detection,detectionIndex)=>{const trackId=trackletObservationIndex.get(`${frame.index}:${detectionIndex}`);return <View key={detectionIndex} style={{position:'absolute',left:(detection.x*100)+'%',top:(detection.y*100)+'%',width:(detection.width*100)+'%',height:(detection.height*100)+'%',borderWidth:2,borderColor:detection.label==='sports ball'?C.amber:C.mint,borderRadius:3}}>{trackId?<Text style={{position:'absolute',left:-2,top:-19,backgroundColor:'#102A3B',color:C.white,fontSize:8,fontWeight:'900',paddingHorizontal:4,paddingVertical:2,borderRadius:4}}>{trackId}</Text>:null}</View>;})}
    </View>
    {result.detections.length===0?<Text style={{color:C.muted,fontSize:11}}>لم تُرصد عناصر أعلى من عتبة الثقة في هذا الإطار.</Text>:result.detections.map((detection,detectionIndex)=><Text key={detectionIndex} style={{color:C.white,fontSize:11}}>{detection.label} · {Math.round(detection.score*100)}% {detection.label==='sports ball'?'· كرة رياضية (رصد عام)':''}</Text>)}
-   <Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
+   <Text style={{color:C.cyan,fontSize:9}}>المسار المرئي: {(trackletPathSegments[String(frame.index)]??[]).length} مقطعًا بصريًا مرتبطًا بتوقيت PTS فعلي.</Text><Text style={{color:C.muted,fontSize:9}}>استدلال {result.inferenceMs} ms · SHA-256 {result.sourceFrameSha256.slice(0,16)}…</Text>
   </View>)}
   <View style={[panel,{borderColor:'#57452A',backgroundColor:'#211B13'}]}><Text style={{color:C.amber,fontWeight:'900'}}>الحالة التحكيمية / REFEREE DECISION STATUS</Text><Text style={{color:C.white,fontSize:19,fontWeight:'900'}}>غير متاح — النموذج المتخصص لم يُعتمد</Text><Text style={{color:'#D7C8AC',fontSize:11,lineHeight:19}}>حتى مع نجاح رصد اللاعبين والكرة، لا يمكن استنتاج تسلل أو مخالفة أو ركلة جزاء أو صحة هدف. يلزم نموذج زمني متخصص، وأدلة هندسية مناسبة، واجتياز اختبارات تحقق مستقلة قبل تفعيل أي قرار آلي.</Text><Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>INSUFFICIENT_EVIDENCE · REFEREE_MODEL_NOT_VALIDATED · NO_DECISION_ISSUED</Text></View></>:null}
   <View style={{gap:7}}><Text style={{color:C.muted,fontSize:10,textAlign:'center'}}>NOVA REF · TRUTH IN EVERY DETAIL. FAIRNESS IN EVERY DECISION.</Text><Link href="/(tabs)/case" style={{color:C.mint,textAlign:'center',fontWeight:'900'}}>إضافة فيديو جديد ←</Link></View>
