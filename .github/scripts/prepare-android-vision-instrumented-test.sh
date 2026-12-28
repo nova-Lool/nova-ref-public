@@ -4,12 +4,15 @@ set -euo pipefail
 APP_GRADLE="android/app/build.gradle"
 TEST_SOURCE="tests/android/LocalVisionRuntimeSmokeTest.kt"
 RUNNER_SOURCE="tests/android/NovaRefVisionSmokeTestRunner.kt"
+DECODER_TEST_SOURCE="tests/android/LocalVideoDecoderInstrumentedTest.kt"
 TEST_DEST="android/app/src/androidTest/java/com/novaref/vision/LocalVisionRuntimeSmokeTest.kt"
 RUNNER_DEST="android/app/src/androidTest/java/com/novaref/vision/NovaRefVisionSmokeTestRunner.kt"
+DECODER_TEST_DEST="android/app/src/androidTest/java/com/novaref/vision/LocalVideoDecoderInstrumentedTest.kt"
 
 test -s "$APP_GRADLE"
 test -s "$TEST_SOURCE"
 test -s "$RUNNER_SOURCE"
+test -s "$DECODER_TEST_SOURCE"
 
 python3 <<'PY'
 from pathlib import Path
@@ -47,10 +50,12 @@ PY
 mkdir -p "$(dirname "$TEST_DEST")"
 cp "$TEST_SOURCE" "$TEST_DEST"
 cp "$RUNNER_SOURCE" "$RUNNER_DEST"
+cp "$DECODER_TEST_SOURCE" "$DECODER_TEST_DEST"
 
 grep -Fq 'com.novaref.vision.NovaRefVisionSmokeTestRunner' "$APP_GRADLE"
 grep -Fq 'androidx.test.ext:junit:1.2.1' "$APP_GRADLE"
 grep -Fq 'androidTestImplementation "com.google.mediapipe:tasks-vision:0.10.26"' "$APP_GRADLE"
 test -s "$TEST_DEST"
 test -s "$RUNNER_DEST"
-echo "Prepared Android instrumented smoke test; it uses only an in-memory synthetic bitmap."
+test -s "$DECODER_TEST_DEST"
+echo "Prepared Android instrumentation tests; they use synthetic video fixtures and an in-memory bitmap only."
