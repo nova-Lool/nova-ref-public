@@ -276,8 +276,15 @@ export default function AnalysisRoomScreen(){
  const refresh=async()=>{setRefreshing(true);await load();const status=await getLocalVisionStatus();setModelStatus(status);setRefreshing(false);};
  const panel={backgroundColor:C.panel,borderColor:C.line,borderWidth:1,borderRadius:19,padding:16,gap:11} as const;
  const state=audit==='passed'?'passed':audit==='failed'?'failed':'pending';
- const stage04=visionResults.length===0?(modelStatus?.modelAvailable?'pending':'blocked'):(visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy?'passed':'pending');
- const detectedCount=visionResults.reduce((sum,item)=>sum+item.result.detections.length,0);
+ const persistedInferenceComplete=savedAnalysis?.status==='OBJECT_DETECTION_COMPLETED'
+  &&savedAnalysis.frameCount>0
+  &&savedAnalysis.frames.length===savedAnalysis.frameCount
+  &&savedAnalysis.frames.every(frame=>frame.timestampBasis==='actual'&&/^[a-fA-F0-9]{64}$/.test(frame.sha256));
+ const liveInferenceComplete=visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy;
+ const stage04=liveInferenceComplete||persistedInferenceComplete?'passed':modelStatus?.modelAvailable?'pending':'blocked';
+ const detectedCount=visionResults.length>0
+  ?visionResults.reduce((sum,item)=>sum+item.result.detections.length,0)
+  :(persistedInferenceComplete?savedAnalysis.detectionCount:0);
  const timelineFrames=visionResults.length>0
   ?visionResults.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections}))
   :savedAnalysis?.frames??[];
@@ -307,7 +314,7 @@ export default function AnalysisRoomScreen(){
    <Stage number="01" title="ملف المصدر والبيانات الوصفية" subtitle="تم العثور على سجل القضية محليًا؛ التحقق من سلامته يظهر في المرحلة التالية." state={current?'passed':'pending'}/>
    <Stage number="02" title="سلامة الفيديو والإطارات SHA-256" subtitle="يُعاد حساب بصمة الفيديو وكل إطار محفوظ ومقارنتها بالسجل." state={audit==='running'?'pending':audit==='idle'?'pending':state}/>
    <Stage number="03" title="توفر نموذج الرصد العام على الجهاز" subtitle={modelStatus?.modelAvailable?(visionResults.length>0?'تم تهيئة MediaPipe بنجاح وتشغيل النموذج على عينة هذه القضية؛ هذا لا يثبت دقة الرصد.':'تم تحميل ملف النموذج وتهيئة محرك MediaPipe فعليًا على الجهاز.'):(modelStatus?.modelError?('فشل تهيئة المحرك: '+modelStatus.modelError):'ملف النموذج غير موجود أو وحدة Android الأصلية غير متاحة.')} state={modelStatus?.modelAvailable?'passed':'blocked'}/>
-   <Stage number="04" title="استدلال فعلي على الإطارات المحفوظة" subtitle={visionResults.length?('تم فحص '+visionResults.length+' إطارًا ورصد '+detectedCount+' عنصرًا عامًا.'):'لم يتم تشغيل الاستدلال بعد؛ لن نعرض نتائج افتراضية.'} state={stage04}/>
+   <Stage number="04" title="استدلال فعلي على الإطارات المحفوظة" subtitle={visionResults.length?('تم فحص '+visionResults.length+' إطارًا ورصد '+detectedCount+' عنصرًا عامًا.'):(persistedInferenceComplete?'تم استعادة سجل استدلال محلي مكتمل: '+savedAnalysis.frameCount+' إطارًا و'+detectedCount+' رصد عام.':'لم يتم تشغيل الاستدلال بعد؛ لن نعرض نتائج افتراضية.')} state={stage04}/>
    <Stage number="05" title="تصنيف الواقعة والتحليل القانوني" subtitle="متوقف: لا يوجد بعد نموذج متخصص مُتحقق منه لقرارات التحكيم." state="blocked"/>
    {audit==='passed'?<Text style={{color:C.mint,fontSize:12,fontWeight:'800'}}>نجح فحص سلامة النسخة المحلية قبل الرصد.</Text>:null}
    {audit==='failed'?<Text style={{color:C.red,fontSize:12,fontWeight:'800'}}>فشل شرط سلامة الأدلة أو أحد متطلبات التحليل. لا يصدر قرار تحكيمي.</Text>:null}
