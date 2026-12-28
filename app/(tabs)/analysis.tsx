@@ -256,7 +256,7 @@ export default function AnalysisRoomScreen(){
     try{await cancelLocalVideoAnalysis(current.id);}catch(cleanupError){setError('تم الإيقاف، لكن تعذر تأكيد تنظيف ملفات الإطارات المؤقتة: '+(cleanupError instanceof Error?cleanupError.message:'UNKNOWN_CLEANUP_ERROR'));}
    }
    setFailedPhase(activePhase);
-   setError(message==='ANALYSIS_PAUSED_BY_USER'?'تم إيقاف التحليل مؤقتًا وحفظ نقطة الاستكمال محليًا. سيُستكمل بعد إعادة فتح التطبيق.':message==='ANALYSIS_CANCELLED_BY_USER'?'تم إلغاء التحليل وتنظيف إطاراته المؤقتة.':message);
+   setError(message==='ANALYSIS_PAUSED_BY_USER'?'تم إيقاف التنفيذ مؤقتًا؛ نقاط فك الفيديو وإطاراتها محفوظة محليًا. سيُستكمل بعد إعادة فتح التطبيق، وقد يُعاد تشغيل رصد الإطارات.':message==='ANALYSIS_CANCELLED_BY_USER'?'تم إلغاء التحليل وتنظيف إطاراته المؤقتة.':message);
   }finally{cancelRequestedRef.current=false;pauseRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');}
  };
  runPipelineRef.current=runAutomaticLocalPipeline;
