@@ -263,6 +263,8 @@ export default function AnalysisRoomScreen(){
  const timelineEntries=buildEvidenceTimelineEntries(timelineFrames);
  const trackletObservationIndex=buildTrackletObservationIndex(temporalTracking);
  const trackletPathTrails=buildTrackletPathTrails(temporalTracking);
+ type TrackletPathSegment={trackId:string;label:string;from:{x:number;y:number};to:{x:number;y:number};fromTimestampSeconds:number;toTimestampSeconds:number;gapSeconds:number};
+ const trackletPathSegments=trackletPathTrails.segmentsByFrame as Record<string,TrackletPathSegment[]>;
  const fragmentationDiagnostics=temporalTracking?.associationDiagnostics.filter(item=>item.type==='POSSIBLE_TRACKLET_FRAGMENTATION')??[];
  return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:C.bg}} contentContainerStyle={{padding:19,paddingTop:56,paddingBottom:42,gap:16}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={C.mint}/>}>
   <View style={{gap:5}}><Text style={{color:C.mint,fontSize:10,fontWeight:'900',letterSpacing:2}}>NOVA REF / LOCAL ANALYSIS ROOM</Text><Text style={{color:C.white,fontSize:27,fontWeight:'900'}}>غرفة التحليل المحلية</Text><Text style={{color:C.muted,fontSize:12,lineHeight:20}}>مشاهدة الأدلة والرصد البصري على الهاتف. لا يغادر الفيديو أو الإطارات هذا الجهاز.</Text></View>
@@ -363,7 +365,7 @@ export default function AnalysisRoomScreen(){
    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={{color:C.white,fontWeight:'900'}}>الإطار {index+1}</Text><View style={{alignItems:'flex-end',gap:2}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'800'}}>{frame.timestampSeconds.toFixed(2)} ثانية</Text><Text style={{color:frame.timestampBasis==='actual'?C.mint:C.amber,fontSize:8,fontWeight:'800'}}>{frame.timestampBasis==='actual'?'توقيت فعلي من المشغل':'توقيت مطلوب للاستخراج'}</Text></View></View>
    <View style={{width:'100%',aspectRatio:frame.width/frame.height,position:'relative',overflow:'hidden',borderRadius:12,backgroundColor:'#03060B'}}>
     <Image source={{uri:frame.uri}} resizeMode="stretch" style={{width:'100%',height:'100%'}}/>
-    {(trackletPathTrails.segmentsByFrame[String(frame.index)]??[]).map((segment,segmentIndex)=>{
+    {(trackletPathSegments[String(frame.index)]??[]).map((segment,segmentIndex)=>{
      const x1=segment.from.x*frame.width,y1=segment.from.y*frame.height;
      const x2=segment.to.x*frame.width,y2=segment.to.y*frame.height;
      const length=Math.hypot(x2-x1,y2-y1),angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
