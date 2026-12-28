@@ -42,3 +42,28 @@ test('output limitations explicitly prohibit legal and specialist conclusions',(
  assert.match(result.limitations.join(' '),/cannot populate specialist evidence fields/);
  assert.equal(result.decision,'NO_AUTOMATED_REFEREE_VERDICT');
 });
+
+
+test('rejects non-finite, missing, and out-of-range frame geometry',()=>{
+ assert.throws(()=>scanCandidateWindows([frame(0,1,[{...detection('person',.2,.2),x:NaN}])]),/INVALID_CANDIDATE_SCAN_DETECTION/);
+ assert.throws(()=>scanCandidateWindows([frame(0,1,[detection('person',.95,.2,.1,.1)])]),/INVALID_CANDIDATE_SCAN_DETECTION/);
+ assert.throws(()=>scanCandidateWindows([frame(0,1,[detection('person',.2,.2)],'estimated')]),/INVALID_CANDIDATE_SCAN_FRAME/);
+});
+
+test('does not promote repeated proximity hints across frames into tracks or specialist evidence',()=>{
+ const result=scanCandidateWindows([
+  frame(1,1,[detection('person',.2,.2),detection('person',.22,.2)]),
+  frame(2,1.1,[detection('person',.2,.2),detection('person',.22,.2)])
+ ]);
+ assert.equal(result.candidates.length,2);
+ assert.ok(result.candidates.every(item=>item.specialistEvidence===false));
+ assert.ok(result.candidates.every(item=>item.verdictPermitted===false));
+ assert.equal(result.decision,'NO_AUTOMATED_REFEREE_VERDICT');
+});
+
+test('keeps empty valid frames as an explicit no-candidate sample',()=>{
+ const result=scanCandidateWindows([frame(0,0,[])]);
+ assert.equal(result.status,'NO_CANDIDATE_WINDOWS_IN_SAMPLE');
+ assert.deepEqual(result.candidates,[]);
+ assert.equal(result.verdictPermitted,false);
+});
