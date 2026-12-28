@@ -137,3 +137,22 @@ test("Truth Room reads only the local evidence and analysis archives", () => {
   assert.match(truthRoom, /listLocalAnalyses/);
   assert.doesNotMatch(truthRoom, /from ['"]@\/lib\/supabase|supabase\.(from|functions)|functions\.invoke|fetch\s*\(/i);
 });
+
+
+test("Android decoder instrumentation covers local MP4, MOV, WebM, bounded resume, PTS and frame hashes", () => {
+  const decoderTest = readFileSync(new URL("./android/LocalVideoDecoderInstrumentedTest.kt", import.meta.url), "utf8");
+  const prepare = readFileSync(new URL("../.github/scripts/prepare-android-vision-instrumented-test.sh", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
+  for (const fixture of ["decoder-fixture.mp4", "decoder-fixture.mov", "decoder-fixture.webm"]) {
+    assert.match(decoderTest, new RegExp(fixture.replaceAll(".", "\\\\.")));
+    assert.match(workflow, new RegExp(fixture.replaceAll(".", "\\\\.")));
+  }
+  assert.match(decoderTest, /LocalVideoFrameDecoder\.decode/);
+  assert.match(decoderTest, /endOfStream/);
+  assert.match(decoderTest, /timestampUs/);
+  assert.match(decoderTest, /sha256/);
+  assert.match(decoderTest, /Frame sequence must be contiguous across resume/);
+  assert.match(workflow, /connectedDebugAndroidTest/);
+  assert.match(workflow, /android-emulator-runner/);
+  assert.match(prepare, /LocalVideoDecoderInstrumentedTest\.kt/);
+});
