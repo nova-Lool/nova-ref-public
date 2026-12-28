@@ -30,6 +30,13 @@ test("native inference loads the pinned offline model and runs MediaPipe ObjectD
   assert.match(native, /detector\?\.close\(\)/);
 });
 
+test("model preflight passes only after the native on-device detector initializes successfully", () => {
+  assert.match(native, /getOrCreateDetector\(context\)/);
+  assert.match(native, /"status" to "MODEL_READY"/);
+  assert.match(screen, /state=\{modelStatus\?\.modelAvailable\?'passed':'blocked'\}/);
+  assert.match(screen, /تم تحميل ملف النموذج وتهيئة محرك MediaPipe فعليًا على الجهاز/);
+});
+
 test("native results are generic person/ball observations with frame provenance", () => {
   assert.match(native, /categoryName\(\) == "person"/);
   assert.match(native, /categoryName\(\) == "sports ball"/);
