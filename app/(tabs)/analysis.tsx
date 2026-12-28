@@ -367,7 +367,7 @@ export default function AnalysisRoomScreen(){
      const x1=segment.from.x*frame.width,y1=segment.from.y*frame.height;
      const x2=segment.to.x*frame.width,y2=segment.to.y*frame.height;
      const length=Math.hypot(x2-x1,y2-y1),angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
-     return <View key={segment.trackId+'-'+segmentIndex} pointerEvents="none" style={{position:'absolute',left:(x1+x2)/2-length/2,top:(y1+y2)/2-1,width:length,height:2,backgroundColor:segment.label==='sports ball'?C.amber:C.cyan,opacity:0.9,transform:[{rotate:angle+'deg'}]}}/>;
+     return <View key={segment.trackId+'-'+segmentIndex} pointerEvents="none" style={{position:'absolute',left:(((x1+x2)/2-length/2)/frame.width*100)+'%',top:(((y1+y2)/2)/frame.height*100)+'%',width:(length/frame.width*100)+'%',height:2,backgroundColor:segment.label==='sports ball'?C.amber:C.cyan,opacity:0.9,transform:[{rotate:angle+'deg'}]}}/>;
     })}
     {result.detections.map((detection,detectionIndex)=>{const trackId=trackletObservationIndex.get(`${frame.index}:${detectionIndex}`);return <View key={detectionIndex} style={{position:'absolute',left:(detection.x*100)+'%',top:(detection.y*100)+'%',width:(detection.width*100)+'%',height:(detection.height*100)+'%',borderWidth:2,borderColor:detection.label==='sports ball'?C.amber:C.mint,borderRadius:3}}>{trackId?<Text style={{position:'absolute',left:-2,top:-19,backgroundColor:'#102A3B',color:C.white,fontSize:8,fontWeight:'900',paddingHorizontal:4,paddingVertical:2,borderRadius:4}}>{trackId}</Text>:null}</View>;})}
    </View>
