@@ -18,7 +18,7 @@ const ALLOWED_TRANSITIONS: Record<LocalAnalysisJobState, LocalAnalysisJobState[]
   DECODING: ['SCANNING', 'PAUSED', 'FAILED', 'CANCELLED'],
   SCANNING: ['SCANNING', 'PAUSED', 'COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'],
   PAUSED: ['VALIDATING', 'DECODING', 'SCANNING', 'FAILED', 'CANCELLED'],
-  COMPLETED: [],
+  COMPLETED: ['CANCELLED'],
   INSUFFICIENT_EVIDENCE: [],
   FAILED: [],
   CANCELLED: [],
@@ -199,7 +199,8 @@ export async function updateLocalAnalysisJob(
   const current = await getLocalAnalysisJob(id);
   if (!current) throw new Error('LOCAL_JOB_NOT_FOUND');
   if (current.revision !== expectedRevision) throw new Error('LOCAL_JOB_REVISION_CONFLICT');
-  if (['COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(current.state)) {
+  const cancellingCompletedDecode = current.state === 'COMPLETED' && update.state === 'CANCELLED';
+  if (['COMPLETED', 'INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(current.state) && !cancellingCompletedDecode) {
     throw new Error('LOCAL_JOB_TERMINAL_STATE');
   }
   const nextState = update.state ?? (update.checkpoint ? 'SCANNING' : current.state);
