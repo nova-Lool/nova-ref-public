@@ -80,3 +80,23 @@ test('requires at least three actual observations for motion estimation',()=>{
  assert.equal(r.tracks[0].motion.status,'INSUFFICIENT_ACTUAL_TIMESTAMPS');
  assert.equal(r.tracks[0].motion.sampleCount,2);
 });
+
+test('reports near-tied track competition without hiding ambiguity',()=>{
+ const r=buildTemporalTracklets([
+  frame(1,1,[det('person',.10),det('person',.12)]),
+  frame(2,2,[det('person',.11)]),
+ ]);
+ assert.ok(r.associationDiagnostics.some(item=>item.type==='AMBIGUOUS_TRACK_COMPETITION_FOR_DETECTION'));
+ assert.ok(r.associationDiagnostics.every(item=>item.costMargin>=0));
+ assert.equal(r.tracks.length,2);
+});
+test('reports near-tied detection competition for one track',()=>{
+ const r=buildTemporalTracklets([
+  frame(1,1,[det('person',.10)]),
+  frame(2,2,[det('person',.09),det('person',.11)]),
+ ]);
+ assert.ok(r.associationDiagnostics.some(item=>item.type==='AMBIGUOUS_DETECTION_COMPETITION_FOR_TRACK'));
+});
+test('rejects invalid ambiguity margin',()=>{
+ assert.throws(()=>buildTemporalTracklets([], {ambiguityMargin:-.1}),/INVALID_TRACKING_OPTIONS/);
+});
