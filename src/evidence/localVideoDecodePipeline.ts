@@ -177,3 +177,16 @@ export async function cancelLocalVideoAnalysis(evidenceId: string): Promise<void
   }
   await deleteLocalDecodedFrames(jobId);
 }
+
+
+/** Persist a resumable pause checkpoint without deleting decoded evidence. */
+export async function pauseLocalVideoAnalysis(evidenceId: string): Promise<void> {
+  const jobId = `job-${evidenceId}`;
+  const job = await getLocalAnalysisJob(jobId);
+  if (job && ['QUEUED', 'VALIDATING', 'DECODING', 'SCANNING'].includes(job.state)) {
+    await updateLocalAnalysisJob(job.id, job.revision, {
+      state: 'PAUSED',
+      failureCode: null,
+    });
+  }
+}
