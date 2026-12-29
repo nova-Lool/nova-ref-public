@@ -98,3 +98,12 @@ Before any file access:
 **CONDITIONAL — DO NOT DOWNLOAD YET.**
 
 The dataset is a promising rights-permissive engineering benchmark, but the current HF file-access gate requires an explicit acceptance decision. The next technically safe action is to pin and inspect metadata, then request authorization before any gated file access. No model is admitted and no referee verdict is enabled.
+
+
+## 8. User-confirmed Hugging Face access update — 2026-12-29
+
+The account holder reports that the live Hugging Face dataset page now displays: **“You have been granted access to this dataset”** and the v1.2 dataset card/file sections are visible. This satisfies the previously pending user-side access-condition step; do not continue to describe the access gate as pending for this account.
+
+This confirmation is not a file-manifest or checksum audit. No dataset payload has been downloaded by this repository workflow, and no authenticated Hugging Face transfer is available through the connected GitHub tools. Next safe action is metadata-only: pin the upstream code commit and v1.2 dataset revision, inspect exact file names/sizes and choose the smallest MOT subset, then obtain and verify checksums/frame metadata before any limited authorized download. Never download all 145 GB. Keep the data outside the app repository and preserve CC BY 4.0 attribution. Do not use `ball/` interpolations as independent ground truth. No referee-verdict scope changes.
+
+**Updated status:** HF access confirmed by account holder; dataset manifest/checksum audit and any subset download remain NOT DONE.
