@@ -53,7 +53,7 @@
         "independentViewAvailable": false
       },
       "expectedStatus": "REFEREE_MODEL_NOT_VALIDATED",
-      "expectedReason": "NO_VALIDATED_INCIDENT_SPECIFIC_MODEL_AVAILABLE"
+      "expectedReason": "NO_TRUSTED_ADMITTED_INCIDENT_SPECIFIC_MODEL_REGISTRY"
     },
     {
       "id": "goal-validity-zero-frames",
@@ -68,7 +68,7 @@
       "incidentType": "VIOLENT_CONDUCT",
       "overrides": {},
       "expectedStatus": "REFEREE_MODEL_NOT_VALIDATED",
-      "expectedReason": "NO_VALIDATED_INCIDENT_SPECIFIC_MODEL_AVAILABLE"
+      "expectedReason": "NO_TRUSTED_ADMITTED_INCIDENT_SPECIFIC_MODEL_REGISTRY"
     },
     {
       "id": "dogso-timestamps-unverified",
@@ -83,7 +83,7 @@
       "incidentType": "BALL_OUT",
       "overrides": {},
       "expectedStatus": "REFEREE_MODEL_NOT_VALIDATED",
-      "expectedReason": "NO_VALIDATED_INCIDENT_SPECIFIC_MODEL_AVAILABLE"
+      "expectedReason": "NO_TRUSTED_ADMITTED_INCIDENT_SPECIFIC_MODEL_REGISTRY"
     },
     {
       "id": "other-integrity-failed",

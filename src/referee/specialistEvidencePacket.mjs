@@ -95,7 +95,7 @@ export function buildSpecialistEvidencePacket(input) {
       ? 'REFEREE_MODEL_NOT_VALIDATED'
       : !rulesetReady
         ? 'RULESET_UNVERIFIED'
-        : 'EVIDENCE_PACKET_READY_FOR_DECISION_ENGINE';
+        : 'EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY';
 
   return freezePacket({
     incidentType: input.incidentType,

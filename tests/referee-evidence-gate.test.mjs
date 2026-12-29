@@ -82,7 +82,7 @@ test('even a model-marked-ready packet cannot issue a verdict or require human r
     modelCalibrationPassed: true,
     humanReviewAvailable: false,
   });
-  assert.equal(result.status, 'REVIEW_READY');
+  assert.equal(result.status, 'REFEREE_MODEL_NOT_VALIDATED');
   assert.equal(result.verdictPermitted, false);
   assert.equal(result.humanReviewRequired, false);
   assert.equal(result.decision, 'NO_AUTOMATED_REFEREE_VERDICT');

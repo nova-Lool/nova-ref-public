@@ -140,22 +140,15 @@ export function evaluateDecisionReadiness(input) {
     return result('INSUFFICIENT_EVIDENCE', reasons, missingEvidence);
   }
 
-  // No incident-specific, independently validated model is currently shipped.
-  // Even a complete evidence packet must never be turned into an automated verdict.
-  if (
-    input.specializedModelValidated !== true ||
-    input.modelMatchesIncidentType !== true ||
-    input.modelCalibrationPassed !== true
-  ) {
-    return result(
-      'REFEREE_MODEL_NOT_VALIDATED',
-      [...reasons, 'NO_VALIDATED_INCIDENT_SPECIFIC_MODEL_AVAILABLE'],
-      [],
-    );
-  }
-
-  // Deliberately do not return a verdict. This is an evidence-readiness gate only.
-  return result('REVIEW_READY', [...reasons, 'EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY'], []);
+  // Fail closed: caller-supplied booleans are not proof of model identity,
+  // independent validation, incident fit, or calibration. Until a trusted,
+  // signed model-admission registry is integrated, no input can promote the
+  // application to a model-ready state.
+  return result(
+    'REFEREE_MODEL_NOT_VALIDATED',
+    [...reasons, 'NO_TRUSTED_ADMITTED_INCIDENT_SPECIFIC_MODEL_REGISTRY'],
+    [],
+  );
 }
 
 /**
