@@ -255,3 +255,12 @@ test("cancel after decoder completion transitions the job before deleting its fr
   assert.match(jobs, /current\.state === 'COMPLETED' && update\.state === 'CANCELLED'/);
   assert.match(pipeline, /if \(job && !\['INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'\]\.includes\(job\.state\)\)/);
 });
+
+ 
+test("production in-place upgrade gate runs only the in-memory MediaPipe smoke test", () => {
+  const upgrade = readFileSync(new URL("../.github/scripts/test-android-in-place-upgrade.sh", import.meta.url), "utf8");
+  assert.match(upgrade, /LocalVisionRuntimeSmokeTest/);
+  assert.match(upgrade, /android\.testInstrumentationRunnerArguments\.class/);
+  assert.doesNotMatch(upgrade, /connectedDebugAndroidTest[^\n]*LocalVideoDecoderInstrumentedTest/);
+  assert.match(upgrade, /Decoder regression tests require synthetic video fixtures/);
+});
