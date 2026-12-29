@@ -74,3 +74,7 @@ No model weights or datasets were downloaded or bundled in this work. No user vi
 - MMPose source license: https://github.com/open-mmlab/mmpose/blob/main/LICENSE
 - Ultralytics licensing statement: https://www.ultralytics.com/license
 - Roboflow candidate listing: https://universe.roboflow.com/new-workspace-rscdq/football-players-detection-3zvbc-bvjwz
+
+## SoccerTrack v2 access status update — 2026-12-29
+
+The account holder confirms the Hugging Face page now states that access has been granted and displays the v1.2 dataset content. The prior account-access gate is therefore cleared for the user's account. This does not mean files have been downloaded, checksummed, or admitted to the product. Continue with immutable revision pinning and metadata-first file-manifest review; select only the smallest useful MOT subset if rights and checksums are verified. No full 145 GB download, no app bundling, no user media, and no referee-verdict use. SoccerTrack remains a conditional component benchmark only.
