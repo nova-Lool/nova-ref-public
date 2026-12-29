@@ -1,0 +1,65 @@
+# NOVA REF — Football Model & Dataset Candidate Register
+
+**Status:** research register only — no candidate admitted for production inference or referee verdicts.
+**Last reviewed:** 2026-12-29
+**Privacy invariant:** user videos, frames, crops, embeddings, tracks, and derived evidence stay on-device. This register concerns public research sources and does not authorize uploading user evidence.
+
+## Admission policy
+
+A candidate is not approved merely because a repository is public, a dataset can be downloaded, a model card exists, or code has a permissive license. Review these separately:
+1. implementation/code license;
+2. pretrained checkpoint/weights license and redistribution rights;
+3. training-data rights and permitted use;
+4. evaluation-data rights and permitted use;
+5. task fit and annotation quality;
+6. reproducible artifact provenance and checksum;
+7. Android offline runtime and physical-device measurements;
+8. independent, match-disjoint validation and calibrated abstention.
+
+No weights or datasets are downloaded, bundled, or integrated by this register. No user media is used.
+
+## Candidate register
+
+| Candidate | Potential contribution | Publicly documented access / licensing signal | Gaps and decision |
+|---|---|---|---|
+| SoccerNet SN-Tracking-2023 | Football player tracking benchmark and annotations | Official SoccerNet repository lists the dataset as public. Public access is not, by itself, a complete redistribution or product-training license grant. | **RESEARCH ONLY.** Obtain and review the exact dataset card, terms, video rights, annotations and intended-use permissions before downloading or training. Not an offside or referee-decision model. |
+| SoccerNet SN-Calibration-2023 | Camera / pitch calibration research benchmark | Listed as public by SoccerNet. | **RESEARCH ONLY.** Verify exact dataset terms, label semantics, calibration protocol, and whether data covers the intended camera domain. Calibration labels do not prove accurate offside geometry on arbitrary clips. |
+| SoccerNet Action Spotting labels/features | Temporal candidate spotting; official task taxonomy includes events such as offside, foul, penalty, goal and ball out | SoccerNet describes action spotting as locating soccer actions in long videos with timestamp labels. | **RESEARCH ONLY.** Sparse action timestamps are not incident adjudication, contact localization, geometry, or law interpretation. Do not train a referee verdict model from event labels alone. |
+| SoccerNet SN-MVFouls-2024 / 2025 | Multi-view foul-recognition research | Listed in the official SoccerNet dataset catalogue as public. | **RESEARCH ONLY.** Confirm precise terms, annotation definitions, view synchronization, class balance, and whether labels represent referee decisions or only foul recognition. Multi-view assumptions may not match a single uploaded phone/broadcast clip. |
+| SoccerNet SN-BAS-2023 / 2024 / 2025 and SN-PCBAS-2026 | Ball-action / ball-play temporal localization | Official catalogue marks 2023 as gated and 2024–2026 as NDA-gated, with per-repository access approval. | **NOT ADMITTED.** Do not attempt access or download under the current free/no-extra-approval workflow. Even approved access would not automatically grant product redistribution or training rights; inspect each NDA and terms first. |
+| OpenMMLab MMPose | Pose / body-keypoint research component | MMPose source repository declares Apache-2.0. | **CODE LICENSE SIGNAL ONLY.** Check each pretrained checkpoint and training dataset independently. Generic pose estimation is not validated playable-body-part classification for offside. No Android packaging decision yet. |
+| Ultralytics YOLO | Possible detection/tracking baseline | Ultralytics states its code, architectures and trained models are AGPL-3.0 by default, with Enterprise licensing required for deployments that do not comply with AGPL. | **REJECT FOR CURRENT PRODUCT PATH.** Conflicts with NOVA REF's current licensing/free-first constraints unless the entire applicable project is deliberately AGPL-compliant or a suitable license is obtained. Do not add it. |
+| Roboflow football-players-detection dataset/model listing | Small football-specific player/referee/goalkeeper/ball detection experiment | A surfaced listing states CC BY 4.0 for a dataset of 372 images. | **UNVERIFIED / NOT ADMITTED.** Verify exact dataset version, source provenance, image rights, annotations, model architecture, checkpoint license, and redistribution rights. A 372-image dataset is not sufficient evidence for robust match-wide detection or referee decisions. |
+
+## Research findings that affect the plan
+
+- SoccerNet is a relevant research ecosystem: its official catalogue includes tracking, camera calibration, action spotting, multi-view foul recognition, game-state reconstruction, and ball-action spotting.
+- Access status varies by dataset. Some resources are public; some require a gated request or NDA. Access approval is separate per repository.
+- SoccerNet action spotting includes an offside event class, but a timestamp label is not a verified ball-contact instant, second-last-opponent position, body-part localization, camera calibration, or an adjudicated offside outcome.
+- A generic pose or object detector cannot supply the missing football-specific temporal and geometric evidence by itself.
+- Ultralytics is not a suitable default for this product without an explicit licensing decision because its stated default model/code licensing is AGPL-3.0.
+- Apache-2.0 on MMPose's code does not settle the license of its model checkpoints or training datasets.
+
+## Next technical work — safe order
+
+1. Retrieve and archive exact dataset cards, terms, and checkpoint licenses for SoccerNet tracking, calibration, MVFouls and any relevant pose candidate. Record revision IDs and dates.
+2. Build a rights manifest before any data download. Exclude any asset whose intended training/evaluation/redistribution use is not explicit.
+3. Define separate benchmark tasks: player detection/tracking, ball localization/contact moment, pitch calibration, body-part visibility, and incident classification. Do not merge their scores into one accuracy number.
+4. Create an offline-only evaluation harness using only authorized research material or synthetic software fixtures. Synthetic fixtures test code paths and abstention only, never football accuracy.
+5. Benchmark candidate models in a separate development environment first. Measure Android export/runtime compatibility, model size, latency, memory, thermal behavior and battery before app integration.
+6. Preserve REFEREE_MODEL_NOT_VALIDATED, NO_AUTOMATED_REFEREE_VERDICT, and OFFSIDE_GEOMETRY_NOT_VERIFIABLE until the full incident-specific independent validation gates pass.
+
+## Release status
+
+**BLOCKED — no football-specific model or dataset has been admitted for NOVA REF production use.**
+No model weights or datasets were downloaded or bundled in this work. No user videos or derived evidence were transmitted. No runtime or verdict behavior was changed.
+
+## Sources reviewed
+
+- SoccerNet official data catalogue: https://www.soccer-net.org/data
+- SoccerNet official GitHub package and dataset access matrix: https://github.com/SoccerNet/SoccerNet
+- SoccerNet action spotting task definition: https://www.soccer-net.org/tasks/action-spotting
+- SoccerNet Hugging Face organization: https://huggingface.co/SoccerNet
+- MMPose source license: https://github.com/open-mmlab/mmpose/blob/main/LICENSE
+- Ultralytics licensing statement: https://www.ultralytics.com/license
+- Roboflow candidate listing: https://universe.roboflow.com/new-workspace-rscdq/football-players-detection-3zvbc-bvjwz
