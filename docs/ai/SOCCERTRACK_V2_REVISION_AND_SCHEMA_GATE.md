@@ -86,3 +86,12 @@ No change is permitted to the fail-closed gate:
 - `verdictPermitted: false`
 
 **Current result:** upstream code commit pinned; dataset release label confirmed by the user; exact HF dataset revision, manifest, checksums, and real sample schema remain unverified. No dataset files or weights downloaded. No referee model admitted.
+
+
+## 7. Split and download-helper cross-check
+
+The upstream `baselines/mot/config.yaml` currently declares train/validation/test sequences that do not match the v1.2 Hugging Face dataset-card split reported by the account holder. In particular, the config lists 132877 among training matches and 118578 as validation, while the dataset card places 132877 in validation and 118578 in training. Treat this as a material split-source conflict: the dataset-card split is the intended official split for this benchmark, but the exact v1.2 manifest and split metadata must be reconciled before training or evaluation. Do not use the upstream baseline config's split assignments uncritically.
+
+The upstream `scripts/download.sh --match ID` filter includes `gsr/`, `bas/`, `mot/`, `raw/`, and `videos/` for that match. It is therefore too broad for a minimal MOT-only sample. Use an explicit include pattern for the selected MOT sequence only after obtaining the exact Hugging Face dataset revision and file manifest; do not use `--match` for the initial minimal download.
+
+A standard-library-only local validator and synthetic unit tests have been added under `scripts/benchmark/` and `tests/benchmark/`. They validate MOT CSV shape, frame indexing, finite/positive boxes, sequence bounds, class/confidence/visibility, and preservation of ignore rows. These are software contract tests only; they are not a dataset run or tracking score.
