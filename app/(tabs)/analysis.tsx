@@ -4,7 +4,7 @@ import {useFocusEffect,Link} from 'expo-router';
 import {listLocalEvidence,verifyLocalEvidence,type SavedEvidenceFrame,type SavedEvidenceSummary} from '../../src/evidence/localEvidenceStore';
 import {listLocalAnalyses,type LocalAnalysisRecord} from '../../src/evidence/localAnalysisStore';
 import {detectLocalFrame,getLocalVisionStatus,type LocalFrameDetectionResult,type LocalVisionStatus} from '../../src/vision/localObjectDetection';
-import {decodeNextLocalEvidenceBatch} from '../../src/evidence/localVideoDecodePipeline';
+import {cancelLocalVideoAnalysis,decodeNextLocalEvidenceBatch,pauseLocalVideoAnalysis} from '../../src/evidence/localVideoDecodePipeline';
 import {saveLocalAnalysis} from '../../src/evidence/localAnalysisStore';
 import {buildTemporalTracklets,summarizeFramePerformance,type TemporalTracklets} from '../../src/vision/temporalDetectionTracker.mjs';
 import {buildTrackletObservationIndex} from '../../src/vision/trackletObservationIndex.mjs';
@@ -60,6 +60,7 @@ export default function AnalysisRoomScreen(){
  const knownEvidenceIdsRef=useRef<Set<string>|null>(null);
  const previousSelectedRef=useRef<string|null>(null);
  const cancelRequestedRef=useRef(false);
+ const pauseRequestedRef=useRef(false);
  const runPipelineRef=useRef<()=>Promise<void>>(async()=>{});
  const load=useCallback(async()=>{try{
   const found=await listLocalEvidence();
@@ -125,21 +126,36 @@ export default function AnalysisRoomScreen(){
   const pipelineStartedAt=Date.now();
   let activePhase:PipelinePhase='verifying';
   cancelRequestedRef.current=false;
+  pauseRequestedRef.current=false;
   setAudit('running');setIntegrity(null);setVisionBusy(true);setPipelinePhase('verifying');setFailedPhase(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setError('');
   try{
    // Integrity is a hard precondition: never run inference on altered or incomplete evidence.
    const valid=await verifyLocalEvidence(current.id);
-   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
    setIntegrity(valid);setAudit(valid?'passed':'failed');
    if(!valid)throw new Error('EVIDENCE_INTEGRITY_FAILED: بصمة الفيديو أو أحد الإطارات لا تطابق السجل المحلي.');
    const status=await getLocalVisionStatus();setModelStatus(status);
-   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
    if(!status.modelAvailable)throw new Error('LOCAL_MODEL_UNAVAILABLE: نموذج الرصد المحلي غير متاح في هذه النسخة.');
    activePhase='decoding';setPipelinePhase('decoding');
-   const decoded=await decodeNextLocalEvidenceBatch(current.id);
-   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
-   if(!decoded.endOfStream)throw new Error('LOCAL_VIDEO_DECODE_INCOMPLETE: لم يكتمل فك الإطارات بعد؛ لم يتم اعتماد نتيجة جزئية.');
-   const analysisFrames:SavedEvidenceFrame[]=decoded.frames.map(frame=>({
+   // Decode in bounded resumable batches. Each native invocation releases its
+   // codec/surface resources; checkpoints let the next batch continue by actual PTS.
+   const decodedFrames: Awaited<ReturnType<typeof decodeNextLocalEvidenceBatch>>['frames']=[];
+   let decodedEndOfStream=false;
+   let decodedRotationDegrees=0;
+   let decodeBatchCount=0;
+   while(!decodedEndOfStream && decodedFrames.length<500 && decodeBatchCount<5){
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
+    const batch=await decodeNextLocalEvidenceBatch(current.id,{maxFrames:100});
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
+    decodeBatchCount+=1;
+    decodedRotationDegrees=batch.rotationDegrees;
+    decodedFrames.splice(0,decodedFrames.length,...batch.frames);
+    decodedEndOfStream=batch.endOfStream;
+    setVisionTotalFrames(decodedFrames.length);
+   }
+   if(!decodedEndOfStream)throw new Error('LOCAL_VIDEO_DECODE_INCOMPLETE: لم يكتمل فك الإطارات ضمن الحد الآمن البالغ 500 إطار؛ لم يتم اعتماد نتيجة جزئية.');
+   const analysisFrames:SavedEvidenceFrame[]=decodedFrames.map(frame=>({
     index:frame.sequence,
     timestampSeconds:frame.timestampMs/1000,
     timestampBasis:'actual',
@@ -154,16 +170,16 @@ export default function AnalysisRoomScreen(){
    activePhase='detecting';setPipelinePhase('detecting');
    const completed:VisionFrameResult[]=[];
    for(let index=0;index<analysisFrames.length;index+=1){
-    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
     const frame=analysisFrames[index];
-    const result=await detectLocalFrame(frame.uri,frame.timestampSeconds,frame.timestampBasis,frame.sha256,decoded.rotationDegrees);
-    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+    const result=await detectLocalFrame(frame.uri,frame.timestampSeconds,frame.timestampBasis,frame.sha256,decodedRotationDegrees);
+    if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
     completed.push({frame,result});
     setVisionResults([...completed]);
     if(index===0)setActiveTimelineFrame(frame.imageFileName);
     setVisionProgress(index+1);
    }
-   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
    activePhase='tracking';setPipelinePhase('tracking');
    const temporalTracking=buildTemporalTracklets(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
    setTemporalTrackCount(temporalTracking.tracks.length);setTemporalTracking(temporalTracking);
@@ -178,7 +194,7 @@ export default function AnalysisRoomScreen(){
    }
    const performance=summarizeFramePerformance(completed.map(item=>item.result.inferenceMs),Date.now()-pipelineStartedAt);
    setPerformanceSummary(performance);
-   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');
+   if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
    activePhase='saving';setPipelinePhase('saving');
    // Persist a conservative incident-specific readiness snapshot with the local record.
    // Current generic COCO detections cannot verify the incident moment, view obstruction,
@@ -233,9 +249,14 @@ export default function AnalysisRoomScreen(){
    setSavedAnalysisId(saved.id);setSavedAnalysis(saved);setFailedPhase(null);
   }catch(e){
    const message=e instanceof Error?e.message:'تعذر إكمال مسار التحليل المحلي.';
+   if(message==='ANALYSIS_PAUSED_BY_USER'){
+    try{await pauseLocalVideoAnalysis(current.id);}catch(pauseError){setError('تعذر حفظ نقطة الاستكمال: '+(pauseError instanceof Error?pauseError.message:'UNKNOWN_PAUSE_ERROR'));}
+   }else if(message==='ANALYSIS_CANCELLED_BY_USER'){
+    try{await cancelLocalVideoAnalysis(current.id);}catch(cleanupError){setError('تم الإيقاف، لكن تعذر تأكيد تنظيف ملفات الإطارات المؤقتة: '+(cleanupError instanceof Error?cleanupError.message:'UNKNOWN_CLEANUP_ERROR'));}
+   }
    setFailedPhase(activePhase);
-   setError(message==='ANALYSIS_CANCELLED_BY_USER'?'تم إيقاف الرصد بأمان. لم يتم حفظ نتيجة جزئية على أنها مكتملة.':message);
-  }finally{cancelRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');}
+   setError(message==='ANALYSIS_PAUSED_BY_USER'?'تم إيقاف التنفيذ مؤقتًا؛ نقاط فك الفيديو وإطاراتها محفوظة محليًا. سيُستكمل بعد إعادة فتح التطبيق، وقد يُعاد تشغيل رصد الإطارات.':message==='ANALYSIS_CANCELLED_BY_USER'?'تم إلغاء التحليل وتنظيف إطاراته المؤقتة.':message);
+  }finally{cancelRequestedRef.current=false;pauseRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');}
  };
  runPipelineRef.current=runAutomaticLocalPipeline;
  useEffect(()=>{
@@ -255,8 +276,15 @@ export default function AnalysisRoomScreen(){
  const refresh=async()=>{setRefreshing(true);await load();const status=await getLocalVisionStatus();setModelStatus(status);setRefreshing(false);};
  const panel={backgroundColor:C.panel,borderColor:C.line,borderWidth:1,borderRadius:19,padding:16,gap:11} as const;
  const state=audit==='passed'?'passed':audit==='failed'?'failed':'pending';
- const stage04=visionResults.length===0?(modelStatus?.modelAvailable?'pending':'blocked'):(visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy?'passed':'pending');
- const detectedCount=visionResults.reduce((sum,item)=>sum+item.result.detections.length,0);
+ const persistedInferenceComplete=savedAnalysis?.status==='OBJECT_DETECTION_COMPLETED'
+  &&savedAnalysis.frameCount>0
+  &&savedAnalysis.frames.length===savedAnalysis.frameCount
+  &&savedAnalysis.frames.every(frame=>frame.timestampBasis==='actual'&&/^[a-fA-F0-9]{64}$/.test(frame.sha256));
+ const liveInferenceComplete=visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy;
+ const stage04=liveInferenceComplete||persistedInferenceComplete?'passed':modelStatus?.modelAvailable?'pending':'blocked';
+ const detectedCount=visionResults.length>0
+  ?visionResults.reduce((sum,item)=>sum+item.result.detections.length,0)
+  :(persistedInferenceComplete?(savedAnalysis?.detectionCount??0):0);
  const timelineFrames=visionResults.length>0
   ?visionResults.map(({frame,result})=>({imageFileName:frame.imageFileName,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections}))
   :savedAnalysis?.frames??[];
@@ -285,8 +313,8 @@ export default function AnalysisRoomScreen(){
   </View><View style={panel}><View style={{gap:4}}><Text style={{color:C.cyan,fontSize:10,fontWeight:'900',letterSpacing:1}}>EVIDENCE PREFLIGHT / 01</Text><Text style={{color:C.white,fontSize:17,fontWeight:'900'}}>بوابة التحقق من الأدلة</Text></View>
    <Stage number="01" title="ملف المصدر والبيانات الوصفية" subtitle="تم العثور على سجل القضية محليًا؛ التحقق من سلامته يظهر في المرحلة التالية." state={current?'passed':'pending'}/>
    <Stage number="02" title="سلامة الفيديو والإطارات SHA-256" subtitle="يُعاد حساب بصمة الفيديو وكل إطار محفوظ ومقارنتها بالسجل." state={audit==='running'?'pending':audit==='idle'?'pending':state}/>
-   <Stage number="03" title="توفر نموذج الرصد العام على الجهاز" subtitle={modelStatus?.modelAvailable?(visionResults.length>0?'تم تهيئة MediaPipe بنجاح وتشغيل النموذج على عينة هذه القضية؛ هذا لا يثبت دقة الرصد.':'تم تحميل ملف النموذج وتهيئة محرك MediaPipe فعليًا على الجهاز.'):(modelStatus?.modelError?('فشل تهيئة المحرك: '+modelStatus.modelError):'ملف النموذج غير موجود أو وحدة Android الأصلية غير متاحة.')} state={visionResults.length>0?'passed':modelStatus?.modelAvailable?'pending':'blocked'}/>
-   <Stage number="04" title="استدلال فعلي على الإطارات المحفوظة" subtitle={visionResults.length?('تم فحص '+visionResults.length+' إطارًا ورصد '+detectedCount+' عنصرًا عامًا.'):'لم يتم تشغيل الاستدلال بعد؛ لن نعرض نتائج افتراضية.'} state={stage04}/>
+   <Stage number="03" title="توفر نموذج الرصد العام على الجهاز" subtitle={modelStatus?.modelAvailable?(visionResults.length>0?'تم تهيئة MediaPipe بنجاح وتشغيل النموذج على عينة هذه القضية؛ هذا لا يثبت دقة الرصد.':'تم تحميل ملف النموذج وتهيئة محرك MediaPipe فعليًا على الجهاز.'):(modelStatus?.modelError?('فشل تهيئة المحرك: '+modelStatus.modelError):'ملف النموذج غير موجود أو وحدة Android الأصلية غير متاحة.')} state={modelStatus?.modelAvailable?'passed':'blocked'}/>
+   <Stage number="04" title="استدلال فعلي على الإطارات المحفوظة" subtitle={visionResults.length?('تم فحص '+visionResults.length+' إطارًا ورصد '+detectedCount+' عنصرًا عامًا.'):(persistedInferenceComplete?'تم استعادة سجل استدلال محلي مكتمل: '+(savedAnalysis?.frameCount??0)+' إطارًا و'+detectedCount+' رصد عام.':'لم يتم تشغيل الاستدلال بعد؛ لن نعرض نتائج افتراضية.')} state={stage04}/>
    <Stage number="05" title="تصنيف الواقعة والتحليل القانوني" subtitle="متوقف: لا يوجد بعد نموذج متخصص مُتحقق منه لقرارات التحكيم." state="blocked"/>
    {audit==='passed'?<Text style={{color:C.mint,fontSize:12,fontWeight:'800'}}>نجح فحص سلامة النسخة المحلية قبل الرصد.</Text>:null}
    {audit==='failed'?<Text style={{color:C.red,fontSize:12,fontWeight:'800'}}>فشل شرط سلامة الأدلة أو أحد متطلبات التحليل. لا يصدر قرار تحكيمي.</Text>:null}
@@ -312,7 +340,10 @@ export default function AnalysisRoomScreen(){
    <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>بضغطة واحدة: التحقق من سلامة المصدر، ثم فك إطارات الفيديو محليًا واستخراج عينة زمنية متباعدة بحد أقصى 500 إطار عبر مدة الفيديو، ثم الرصد العام. ليست معالجة لكل إطار؛ قد تفوت الوقائع القصيرة، ولا يصدر قرار تحكيمي.</Text>
    {visionBusy?<View style={{height:5,backgroundColor:'#263348',borderRadius:5,overflow:'hidden'}}><View style={{height:5,width:(visionProgress/Math.max(visionTotalFrames,1)*100)+'%',backgroundColor:C.mint}}/></View>:null}
     {visionBusy?<Text accessibilityLiveRegion="polite" style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>{pipelinePhase==='verifying'?'المرحلة 1/5 · التحقق من سلامة الأدلة':pipelinePhase==='decoding'?'المرحلة 2/5 · فك إطارات الفيديو محليًا':pipelinePhase==='detecting'?'المرحلة 3/5 · رصد الإطارات محليًا':pipelinePhase==='tracking'?'المرحلة 4/5 · تنظيم الرصد الزمني':pipelinePhase==='saving'?'المرحلة 5/5 · حفظ سجل التحليل محليًا':'جارٍ تجهيز التحليل'}</Text>:null}
-   {visionBusy&&pipelinePhase!=='saving'?<TouchableOpacity accessibilityRole="button" onPress={()=>{cancelRequestedRef.current=true;setError('جارٍ إيقاف التحليل بعد انتهاء العملية المحلية الحالية…');}} style={{borderWidth:1,borderColor:C.red,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.red,fontWeight:'900'}}>إيقاف التحليل بأمان / CANCEL ANALYSIS</Text></TouchableOpacity>:null}
+   {visionBusy&&pipelinePhase!=='saving'?<>
+    <TouchableOpacity accessibilityRole="button" onPress={()=>{pauseRequestedRef.current=true;setError('جارٍ حفظ نقطة الاستكمال وإيقاف التحليل مؤقتًا…');}} style={{borderWidth:1,borderColor:C.amber,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.amber,fontWeight:'900'}}>إيقاف مؤقت مع حفظ الاستكمال / PAUSE & RESUME</Text></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" onPress={()=>{cancelRequestedRef.current=true;setError('جارٍ إلغاء التحليل وتنظيف ملفاته المؤقتة…');}} style={{borderWidth:1,borderColor:C.red,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.red,fontWeight:'900'}}>إلغاء وتنظيف / CANCEL & CLEAN</Text></TouchableOpacity>
+   </>:null}
    {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>اكتمل الرصد لهذه العينة: {visionResults.length} من {visionTotalFrames} إطارًا · {detectedCount} رصد عام. {savedAnalysisId?'حُفظ سجل الرصد محليًا على الجهاز.':'جارٍ حفظ سجل الرصد المحلي أو تعذر حفظه؛ راجع رسالة الحالة أعلاه.'} تكوّنت {temporalTrackCount} مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين. لا يوجد حكم تحكيمي.</Text>:null}
    {candidateScan?<View style={[panel,{borderColor:'#57452A'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>AUTOMATIC EVENT TRIAGE · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:15,fontWeight:'900'}}>فحص مرشحات الوقائع وإعادة المسح المكثف</Text><Text style={{color:C.white,fontSize:11}}>حالة الفحص: {candidateScan.status==='CANDIDATE_WINDOWS_FOUND'?'تم العثور على مرشحات قرب بصري':'لم تظهر مرشحات قرب في العينة'}</Text><Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>عدد المرشحات: {candidateScan.candidates.length} · ليست مخالفات مؤكدة أو لمسات كرة.</Text>{candidateScan.candidates.slice(0,12).map(candidate=><Text key={candidate.candidateId} style={{color:C.muted,fontSize:10}}>• {candidate.candidateType==='PERSON_PROXIMITY_CANDIDATE'?'تقارب بين شخصين':'كرة بالقرب من شخص'} · {candidate.timestampSeconds.toFixed(2)} ثانية · ثقة كشف العناصر {Math.round(candidate.confidence*100)}%</Text>)}{denseScan?<><Text style={{color:C.mint,fontSize:11,fontWeight:'900'}}>إعادة المسح المكثف: {denseScan.status}</Text><Text style={{color:C.white,fontSize:10}}>نوافذ: {denseScan.windows.length} · إطارات مفكوكة: {denseScan.totalDecodedFrames} · زمن الاستدلال: {denseScan.totalInferenceMs.toFixed(1)} ms</Text></>:candidateScan.candidates.length===0?<Text style={{color:C.muted,fontSize:10}}>لم تُشغّل إعادة المسح المكثف لعدم وجود مرشحات في العينة الأولية.</Text>:<Text style={{color:C.amber,fontSize:10}}>إعادة المسح المكثف قيد التنفيذ أو لم تكتمل.</Text>}<Text style={{color:C.amber,fontSize:9,lineHeight:16}}>هذه مؤشرات تقريب هندسي لصناديق الرصد العامة فقط؛ لا تثبت تلامسًا أو مخالفة أو تسللًا. الإطارات المؤقتة تُحذف بعد كل نافذة، ولا يصدر أي قرار تحكيمي.</Text></View>:null}
     {temporalTracking?<View style={{backgroundColor:'#0B1422',borderColor:'#31516C',borderWidth:1,borderRadius:12,padding:12,gap:7}}>

@@ -260,3 +260,11 @@ export async function detectLocalFrame(
   }
   return result;
 }
+
+
+/** Delete only the app-private decoded-frame directory for one validated local job. */
+export async function deleteLocalDecodedFrames(jobId: string): Promise<boolean> {
+  if (Platform.OS !== 'android') throw new Error('UNSUPPORTED_PLATFORM');
+  if (!/^job-case-[a-z0-9-]+$/.test(jobId)) throw new Error('INVALID_LOCAL_ANALYSIS_JOB_ID');
+  return nativeVision().deleteDecodedFrameJob(jobId);
+}

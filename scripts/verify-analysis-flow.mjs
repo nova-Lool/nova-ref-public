@@ -60,7 +60,14 @@ assert.ok(localRoom.includes('listLocalAnalyses()'), 'Existing local analysis re
 assert.ok(localRoom.includes('if(visionBusy)return'), 'Evidence selection must be locked while a scan is active.');
 assert.ok(localRoom.includes('cancelRequestedRef'), 'Local analysis must expose a safe cancellation signal.');
 assert.ok(localRoom.includes('ANALYSIS_CANCELLED_BY_USER'), 'Cancellation must be checked between local inference operations.');
-assert.ok(localRoom.includes('لم يتم حفظ نتيجة جزئية على أنها مكتملة'), 'Cancelled analysis must not be represented as a completed saved result.');
+const cancelCatchIndex = localRoom.indexOf("else if(message==='ANALYSIS_CANCELLED_BY_USER')");
+const saveCommitIndex = localRoom.indexOf('setSavedAnalysisId(saved.id)');
+const catchIndex = localRoom.indexOf('}catch(e){', localRoom.indexOf('const runAutomaticLocalPipeline'));
+assert.ok(cancelCatchIndex > catchIndex, 'Cancellation must be handled in the pipeline failure path.');
+assert.ok(localRoom.includes('cancelLocalVideoAnalysis(current.id)'), 'Cancellation must persist a terminal cancelled state and clean private frame files.');
+assert.ok(localRoom.includes('CANCEL & CLEAN'), 'The UI must expose an explicit cancel-and-clean action.');
+assert.ok(saveCommitIndex > 0 && saveCommitIndex < catchIndex, 'A saved result may be exposed only after saveLocalAnalysis resolves; cancellation must exit through catch before this commit point.');
+assert.ok(localRoom.includes("message==='ANALYSIS_CANCELLED_BY_USER'?'تم إلغاء التحليل وتنظيف إطاراته المؤقتة.'"), 'The cancellation state must be presented distinctly from successful completion.');
 assert.ok(localRoom.includes("type PipelinePhase='idle'|'verifying'|'decoding'|'detecting'|'tracking'|'saving'"), 'Analysis progress must expose explicit pipeline phases.');
 assert.ok(localRoom.includes("setPipelinePhase('saving')"), 'The UI must distinguish the final local save phase.');
 assert.ok(localRoom.includes("pipelinePhase!=='saving'"), 'Cancellation must be disabled while a record is being committed.');

@@ -43,7 +43,7 @@ test("native detector exposes generic person and sports-ball detections, never r
   assert.match(nativeModule, /GENERIC_COCO_OBJECT_DETECTION_ONLY/);
   assert.match(nativeModule, /"refereeDecisionModel"\s*to\s*false/);
   assert.doesNotMatch(nativeModule, /"decision"\s*to\s*"SUPPORTED"/);
-  assert.match(gradle, /com\.google\.mediapipe:tasks-vision:0\.10\.26/);
+  assert.ok(gradle.includes("tasks-vision:0.10.29"));
 });
 
 test("native detector serializes inference and releases image and detector resources", () => {

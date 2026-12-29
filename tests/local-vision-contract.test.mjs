@@ -17,7 +17,7 @@ const development = readFileSync(new URL("../.github/workflows/android-developme
 test("the Android local module is registered through Expo autolinking", () => {
   assert.deepEqual(moduleConfig.platforms, ["android"]);
   assert.deepEqual(moduleConfig.android.modules, ["com.novaref.vision.NovaRefVisionModule"]);
-  assert.match(androidBuild, /com\.google\.mediapipe:tasks-vision:0\.10\.26/);
+  assert.ok(androidBuild.includes("tasks-vision:0.10.29"));
 });
 
 test("native inference loads the pinned offline model and runs MediaPipe ObjectDetector", () => {
@@ -28,6 +28,21 @@ test("native inference loads the pinned offline model and runs MediaPipe ObjectD
   assert.match(native, /MAX_FRAME_BYTES/);
   assert.match(native, /FRAME_DIMENSIONS_UNSUPPORTED/);
   assert.match(native, /detector\?\.close\(\)/);
+});
+
+test("model preflight passes only after the native on-device detector initializes successfully", () => {
+  assert.match(native, /getOrCreateDetector\(context\)/);
+  assert.match(native, /"status" to "MODEL_READY"/);
+  assert.match(screen, /state=\{modelStatus\?\.modelAvailable\?'passed':'blocked'\}/);
+  assert.match(screen, /تم تحميل ملف النموذج وتهيئة محرك MediaPipe فعليًا على الجهاز/);
+});
+
+test("stage 04 restores only a complete, provenance-checked persisted inference record", () => {
+  assert.match(screen, /persistedInferenceComplete=savedAnalysis\?\.status==='OBJECT_DETECTION_COMPLETED'/);
+  assert.match(screen, /savedAnalysis\.frames\.length===savedAnalysis\.frameCount/);
+  assert.match(screen, /frame\.timestampBasis==='actual'/);
+  assert.match(screen, /liveInferenceComplete\|\|persistedInferenceComplete\?'passed'/);
+  assert.match(screen, /استعادة سجل استدلال محلي مكتمل/);
 });
 
 test("native results are generic person/ball observations with frame provenance", () => {
@@ -85,6 +100,10 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(screen, /runAutomaticLocalPipeline/);
   assert.match(screen, /RUN LOCAL ANALYSIS/);
   assert.match(screen, /decodeNextLocalEvidenceBatch/);
+  assert.match(screen, /maxFrames:100/);
+  assert.match(screen, /decodeBatchCount<5/);
+  assert.match(screen, /decodedFrames\.length<500/);
+  assert.match(screen, /LOCAL_VIDEO_DECODE_INCOMPLETE/);
   assert.match(screen, /عينة زمنية متباعدة بحد أقصى 500 إطار/);
   assert.match(screen, /ليست معالجة لكل إطار/);
   const decodePipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
@@ -93,12 +112,16 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(decodePipeline, /decodeLocalVideoFrames/);
   assert.match(decodePipeline, /resolveLocalDecodedFrames/);
   assert.match(decodePipeline, /INSUFFICIENT_EVIDENCE/);
+  assert.match(decodePipeline, /batch\.frames\.length === 0 && !batch\.endOfStream/);
+  assert.match(decodePipeline, /LOCAL_VIDEO_DECODE_NO_PROGRESS/);
+  assert.match(decodePipeline, /failureCode: 'LOCAL_VIDEO_DECODE_NO_PROGRESS'/);
   assert.match(decoderBridge, /decodeLocalVideoFrames/);
   assert.match(decoderBridge, /resolveLocalDecodedFrames/);
   assert.match(nativeDecoder, /MediaExtractor/);
   assert.match(nativeDecoder, /MediaCodec/);
   assert.match(nativeDecoder, /presentationTimeUs/);
-  assert.match(nativeDecoder, /MAX_FRAMES/);
+  assert.match(nativeDecoder, /private const val MAX_FRAMES = 500/);
+  assert.match(nativeDecoder, /maxFrames in 1\.\.MAX_FRAMES/);
   assert.match(nativeDecoder, /SHA-256|sha256/i);
   assert.match(screen, /REFEREE_MODEL_NOT_VALIDATED/);
 });
@@ -129,4 +152,101 @@ test("Truth Room reads only the local evidence and analysis archives", () => {
   assert.match(truthRoom, /listLocalEvidence/);
   assert.match(truthRoom, /listLocalAnalyses/);
   assert.doesNotMatch(truthRoom, /from ['"]@\/lib\/supabase|supabase\.(from|functions)|functions\.invoke|fetch\s*\(/i);
+});
+
+
+test("Android decoder instrumentation covers local MP4, MOV, WebM, bounded resume, PTS and frame hashes", () => {
+  const decoderTest = readFileSync(new URL("./android/LocalVideoDecoderInstrumentedTest.kt", import.meta.url), "utf8");
+  const prepare = readFileSync(new URL("../.github/scripts/prepare-android-vision-instrumented-test.sh", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
+  for (const fixture of ["decoder-fixture.mp4", "decoder-fixture.mov", "decoder-fixture.webm"]) {
+    assert.ok(decoderTest.includes(fixture), `instrumentation test must cover ${fixture}`);
+    assert.ok(workflow.includes(fixture), `workflow must generate ${fixture}`);
+  }
+  assert.match(decoderTest, /LocalVideoFrameDecoder\.decode/);
+  assert.match(decoderTest, /endOfStream/);
+  assert.match(decoderTest, /timestampUs/);
+  assert.match(decoderTest, /sha256/);
+  assert.match(decoderTest, /Frame sequence must be contiguous across resume/);
+  assert.match(workflow, /connectedDebugAndroidTest/);
+  assert.match(workflow, /android-emulator-runner/);
+  assert.match(prepare, /LocalVideoDecoderInstrumentedTest\.kt/);
+});
+
+
+test("decoder regression coverage includes 90/180/270 rotation, long-video PSS and scoped cleanup", () => {
+  const decoderTest = readFileSync(new URL("./android/LocalVideoDecoderInstrumentedTest.kt", import.meta.url), "utf8");
+  const decoder = readFileSync(new URL("../modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
+  for (const rotation of [90, 180, 270]) {
+    assert.ok(decoderTest.includes("decoder-fixture-rot" + rotation + ".mp4"));
+    assert.ok(workflow.includes("decoder-fixture-rot${rotation}.mp4"));
+  }
+  assert.match(decoderTest, /boundsMemoryDuringLongVideoBatchDecoding/);
+  assert.match(decoderTest, /NOVA_REF_MEMORY/);
+  assert.ok(workflow.includes("decoder-fixture-long.mp4"));
+  assert.match(decoderTest, /deletesOnlyTheCancelledJobsPrivateFrameDirectory/);
+  assert.match(decoderTest, /removesPartialOutputDirectoryAfterDecodeFailure/);
+  assert.match(decoder, /fun deleteJob/);
+});
+
+
+test("local analysis can reconstruct persisted frame checkpoints after app process restart", () => {
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  const jobs = readFileSync(new URL("../src/evidence/localAnalysisJobStore.ts", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("../app/(tabs)/analysis.tsx", import.meta.url), "utf8");
+  assert.match(jobs, /export async function listRecoverableLocalAnalysisJobs/);
+  assert.match(jobs, /new Directory\(Paths\.document, ROOT_NAME\)/);
+  assert.match(pipeline, /Return the complete verified checkpoint set/);
+  assert.match(pipeline, /job\.checkpoints\.map/);
+  assert.match(pipeline, /resolveLocalDecodedFrames/);
+  assert.match(screen, /decodedFrames\.splice\(0,decodedFrames\.length,\.\.\.batch\.frames\)/);
+});
+
+test("cancelling a local analysis marks its job terminal and deletes only its private frames", () => {
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  const bridge = readFileSync(new URL("../src/vision/localObjectDetection.ts", import.meta.url), "utf8");
+  const native = readFileSync(new URL("../modules/nova-ref-vision/android/src/main/java/com/novaref/vision/NovaRefVisionModule.kt", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("../app/(tabs)/analysis.tsx", import.meta.url), "utf8");
+  assert.match(pipeline, /export async function cancelLocalVideoAnalysis/);
+  assert.match(pipeline, /state: 'CANCELLED'/);
+  assert.match(pipeline, /deleteLocalDecodedFrames/);
+  assert.match(bridge, /deleteDecodedFrameJob\(jobId: string\)/);
+  assert.match(native, /AsyncFunction\("deleteDecodedFrameJob"\)/);
+  assert.match(screen, /await cancelLocalVideoAnalysis\(current\.id\)/);
+});
+
+
+test("pause preserves resumable checkpoints while cancel removes temporary decoded frames", () => {
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  const screen = readFileSync(new URL("../app/(tabs)/analysis.tsx", import.meta.url), "utf8");
+  assert.match(pipeline, /export async function pauseLocalVideoAnalysis/);
+  assert.match(pipeline, /state: 'PAUSED'/);
+  assert.match(screen, /ANALYSIS_PAUSED_BY_USER/);
+  assert.match(screen, /pauseLocalVideoAnalysis\(current\.id\)/);
+  assert.match(screen, /PAUSE & RESUME/);
+  assert.match(screen, /CANCEL & CLEAN/);
+});
+
+
+test("Android decoder workflow compiles and runs decoder tests with an x86_64 MediaPipe JNI runtime", () => {
+  const prepare = readFileSync(new URL("../.github/scripts/prepare-android-vision-instrumented-test.sh", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../.github/workflows/android-local-decoder-tests.yml", import.meta.url), "utf8");
+  const moduleGradle = readFileSync(new URL("../modules/nova-ref-vision/android/build.gradle", import.meta.url), "utf8");
+  assert.match(prepare, /DECODER_TEST_SOURCE="tests\/android\/LocalVideoDecoderInstrumentedTest\.kt"/);
+  assert.match(prepare, /cp "\$DECODER_TEST_SOURCE" "\$DECODER_TEST_DEST"/);
+  assert.match(prepare, /test -s "\$DECODER_TEST_DEST"/);
+  assert.ok(moduleGradle.includes("tasks-vision:0.10.29"));
+  assert.match(workflow, /lib\/x86_64\/libmediapipe_tasks_vision_jni\.so/);
+  assert.match(workflow, /jni\/x86_64\/libmediapipe_tasks_vision_jni\.so/);
+  assert.match(workflow, /assembleDebugAndroidTest/);
+});
+
+
+test("cancel after decoder completion transitions the job before deleting its frames", () => {
+  const jobs = readFileSync(new URL("../src/evidence/localAnalysisJobStore.ts", import.meta.url), "utf8");
+  const pipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
+  assert.match(jobs, /COMPLETED:\s*\['CANCELLED'\]/);
+  assert.match(jobs, /current\.state === 'COMPLETED' && update\.state === 'CANCELLED'/);
+  assert.match(pipeline, /if \(job && !\['INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'\]\.includes\(job\.state\)\)/);
 });

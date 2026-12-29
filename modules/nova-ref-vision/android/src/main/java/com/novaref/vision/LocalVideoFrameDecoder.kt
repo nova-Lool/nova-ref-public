@@ -16,7 +16,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
 
-internal object LocalVideoFrameDecoder {
+object LocalVideoFrameDecoder {
   private const val MAX_FRAME_PIXELS = 16_000_000L
   private const val MAX_FRAME_BYTES = 16 * 1024 * 1024
   private const val MAX_FRAMES = 500
@@ -48,6 +48,7 @@ internal object LocalVideoFrameDecoder {
     var codec: MediaCodec? = null
     var reader: ImageReader? = null
     val frames = mutableListOf<Map<String, Any>>()
+    val createdFiles = mutableListOf<File>()
     var videoTrack = -1
     var rotationDegrees = 0
     var nextTargetUs = if (startAfterMs == 0L && startSequence == 1) 0L else startAfterMs * 1000L + intervalMs * 1000L
@@ -120,6 +121,7 @@ internal object LocalVideoFrameDecoder {
                 val sequence = startSequence + frames.size
                 val name = "frame-" + sequence.toString().padStart(6, '0') + ".jpg"
                 val file = File(outputDir, name)
+                createdFiles.add(file)
                 FileOutputStream(file).use { it.write(jpeg) }
                 val actualPtsUs = ptsUs
                 frames.add(
@@ -165,9 +167,7 @@ internal object LocalVideoFrameDecoder {
         "frames" to frames
       )
     } catch (error: Exception) {
-      frames.forEach { frame ->
-        (frame["frameFileName"] as? String)?.let { File(outputDir, it).delete() }
-      }
+      createdFiles.forEach { it.delete() }
       throw IllegalStateException(
         "LOCAL_VIDEO_DECODE_FAILED: ${error.javaClass.simpleName}: ${error.message ?: "no detail"}".take(500),
         error

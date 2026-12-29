@@ -5,7 +5,7 @@ import {
   updateLocalAnalysisJob,
   type LocalAnalysisJob,
 } from './localAnalysisJobStore';
-import { decodeLocalVideoFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
+import { decodeLocalVideoFrames, deleteLocalDecodedFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -96,6 +96,21 @@ export async function decodeNextLocalEvidenceBatch(
     job.nextSequence,
   );
 
+  // A non-terminal batch must make measurable progress. Otherwise the next
+  // invocation would seek from the same persisted PTS and repeat the same work.
+  if (batch.frames.length === 0 && !batch.endOfStream) {
+    if (job.state === 'DECODING') {
+      job = await updateLocalAnalysisJob(job.id, job.revision, { state: 'SCANNING' });
+    }
+    if (job.state === 'SCANNING') {
+      job = await updateLocalAnalysisJob(job.id, job.revision, {
+        state: 'INSUFFICIENT_EVIDENCE',
+        failureCode: 'LOCAL_VIDEO_DECODE_NO_PROGRESS',
+      });
+    }
+    throw new Error('LOCAL_VIDEO_DECODE_NO_PROGRESS');
+  }
+
   for (const frame of batch.frames) {
     job = await updateLocalAnalysisJob(job.id, job.revision, {
       checkpoint: {
@@ -120,12 +135,58 @@ export async function decodeNextLocalEvidenceBatch(
     }
   }
 
+  // Return the complete verified checkpoint set, not only the latest batch.
+  // This lets the app reconstruct the full local frame sequence after process death.
+  const persistedFiles = await resolveLocalDecodedFrames(
+    job.id,
+    job.checkpoints.map((checkpoint) => checkpoint.frameFileName),
+    job.checkpoints.map((checkpoint) => checkpoint.frameSha256),
+  );
+  const persistedFrames: LocalDecodedVideoFrame[] = job.checkpoints.map((checkpoint, index) => ({
+    sequence: checkpoint.sequence,
+    timestampUs: Math.round(checkpoint.timestampMs * 1000),
+    timestampMs: checkpoint.timestampMs,
+    requestedTimestampMs: checkpoint.requestedTimestampMs,
+    frameFileName: checkpoint.frameFileName,
+    uri: persistedFiles[index].uri,
+    sha256: persistedFiles[index].sha256,
+    width: persistedFiles[index].width,
+    height: persistedFiles[index].height,
+    rotationDegrees: probe.rotationDegrees,
+  }));
   return {
     job,
     decodedThisBatch: batch.decodedFrameCount,
     endOfStream: batch.endOfStream,
     elapsedMs: batch.elapsedMs,
     rotationDegrees: batch.rotationDegrees,
-    frames: batch.frames,
+    frames: persistedFrames,
   };
+}
+
+
+/** Mark an interrupted local job cancelled and remove only its private decoded frames. */
+export async function cancelLocalVideoAnalysis(evidenceId: string): Promise<void> {
+  const jobId = `job-${evidenceId}`;
+  const job = await getLocalAnalysisJob(jobId);
+  if (job && !['INSUFFICIENT_EVIDENCE', 'FAILED', 'CANCELLED'].includes(job.state)) {
+    await updateLocalAnalysisJob(job.id, job.revision, {
+      state: 'CANCELLED',
+      failureCode: 'ANALYSIS_CANCELLED_BY_USER',
+    });
+  }
+  await deleteLocalDecodedFrames(jobId);
+}
+
+
+/** Persist a resumable pause checkpoint without deleting decoded evidence. */
+export async function pauseLocalVideoAnalysis(evidenceId: string): Promise<void> {
+  const jobId = `job-${evidenceId}`;
+  const job = await getLocalAnalysisJob(jobId);
+  if (job && ['QUEUED', 'VALIDATING', 'DECODING', 'SCANNING'].includes(job.state)) {
+    await updateLocalAnalysisJob(job.id, job.revision, {
+      state: 'PAUSED',
+      failureCode: null,
+    });
+  }
 }
