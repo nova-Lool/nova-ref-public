@@ -63,21 +63,21 @@ def validate_sequence(sequence_dir: Path) -> dict[str, object]:
                 raise ValueError(f"gt.txt line {line_number}: frame outside 1..seqLength")
             if track_id <= 0:
                 raise ValueError(f"gt.txt line {line_number}: ground-truth track id must be positive")
-            if box_width <= 0 or box_height <= 0 or left < 0 or top < 0:
-                raise ValueError(f"gt.txt line {line_number}: invalid image-plane bounding box")
-            if left + box_width > width or top + box_height > height:
-                raise ValueError(f"gt.txt line {line_number}: bounding box exceeds declared image dimensions")
+            if box_width <= 0 or box_height <= 0:
+                raise ValueError(f"gt.txt line {line_number}: bounding-box width and height must be positive")
+            # Preserve source annotations that extend beyond the image boundary.
+            # MOT-style datasets may also use class -1 for ignored regions.
             if confidence not in (0.0, 1.0):
                 raise ValueError(f"gt.txt line {line_number}: ground-truth conf must be 0 or 1")
-            if class_id != 1:
-                raise ValueError(f"gt.txt line {line_number}: expected SoccerTrack MOT class 1")
+            if class_id not in (-1, 1):
+                raise ValueError(f"gt.txt line {line_number}: expected SoccerTrack MOT class 1 or ignore class -1")
             if not 0.0 <= visibility <= 1.0:
                 raise ValueError(f"gt.txt line {line_number}: visibility must be in [0,1]")
 
             rows += 1
             frames.add(frame)
             track_ids.add(track_id)
-            ignored += int(confidence == 0.0)
+            ignored += int(confidence == 0.0 or class_id == -1)
 
     if rows == 0:
         raise ValueError("gt.txt contains no annotation rows")
