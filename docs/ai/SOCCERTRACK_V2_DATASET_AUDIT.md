@@ -1,0 +1,100 @@
+# SoccerTrack v2 — Dataset Rights, Version and Schema Audit
+
+**Audit date:** 2026-12-29  
+**Decision:** CONDITIONAL COMPONENT-BENCHMARK CANDIDATE; NOT APPROVED FOR DOWNLOAD OR PRODUCTION INTEGRATION YET.  
+**No media downloaded. No user evidence used.**
+
+## 1. Primary-source findings
+
+Primary Hugging Face dataset card:
+https://huggingface.co/datasets/atomscott/soccertrack-v2
+
+Primary project and documentation:
+- https://github.com/AtomScott/SoccerTrack-v2
+- https://atomscott.github.io/SoccerTrack-v2/
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE-DATA
+
+Verified from the live dataset card on 2026-12-29:
+- Dataset card declares `cc-by-4.0`.
+- Current release is `v1.2` (tag `v1.2`); older tags `v1.1` and `v1.0` remain available.
+- Dataset page explicitly requires the user to agree to share Hugging Face account information to access dataset files. Repository is publicly visible, but files are gated behind acceptance of those conditions.
+- Total listed dataset size: 145 GB. Do not download the full dataset for this project.
+- Contents: 10 university-level matches (934 minutes), 20 panoramic half-match videos, GSR JSON, BAS events, auxiliary ball tracks, curated MOT subset, and raw calibration/provider exports.
+- v1.2 states frame-alignment corrections: GSR frame k corresponds to video frame k; BAS events carry frame and millisecond position relative to the first decoded frame of each half. Synchronization of match 132877 was corrected compared with v1.1.
+- Official match-level split:
+  - train: 117092, 118575, 118576, 118577, 118578, 128058
+  - validation: 117093, 132877
+  - test: 128057, 132831
+- MOT subset is curated for the SoccerTrack Challenge and consists of paired 4-minute clips, not the full 934-minute match videos.
+- GSR provides pitch coordinates, jersey-based identifiers, roles, team side, and persistent track IDs.
+- BAS provides 12 event classes and timestamps/frames.
+- Important annotation caveat: `ball/` tracks are reconstructed from event anchors and interpolated with straight constant-speed segments; they are not independent per-frame measured ground truth. Positions are clamped to the pitch rectangle in matches 132831 and 132877. Do not use these interpolated values as independent ball-localization truth or contact-time ground truth.
+
+## 2. Rights and access decision
+
+The upstream project separates:
+- source code: MIT (repository LICENSE);
+- videos and GSR/BAS/MOT dataset: CC BY 4.0 (LICENSE-DATA).
+
+The dataset license permits sharing/adaptation, including commercial use, subject to attribution and indication of changes. Preserve:
+- dataset title and creator attribution;
+- source URL and CC BY 4.0 license link;
+- notice of modifications;
+- relevant paper citation when publishing research results.
+
+However, Hugging Face currently requires an authenticated acceptance step and agreement to share account information before files are accessible. NOVA REF must not accept those conditions or access gated files without the account holder's explicit authorization. Do not bypass the gate through mirrors or alternate endpoints. This audit does not accept any terms on the user's behalf.
+
+## 3. Suitability by task
+
+| Component | Dataset suitability | Permitted benchmark interpretation |
+|---|---|---|
+| MOT player tracking | Useful curated benchmark subset | Tracking metrics on the official match-level split only |
+| GSR / pitch coordinates | Useful full-pitch panoramic research labels | Component-level player-to-pitch mapping; substantial camera-domain gap |
+| BAS | Useful action spotting labels for listed classes | Event spotting only; not referee adjudication |
+| Ball localization | Auxiliary track is interpolated from event anchors | Do not treat as independent per-frame ball ground truth |
+| Offside | Insufficient | No adjudicated offside outcomes, no reliable broadcast-camera generalization evidence |
+| Fouls / handball / penalties / DOGSO | Insufficient | No referee decision labels or adjudicated legal outcomes |
+
+## 4. Domain and statistical limitations
+
+- Only 10 university-level amateur matches are represented.
+- All are full-pitch panoramic recordings; typical user clips may be broadcast close-ups, panned cameras, replays, cropped phone clips, or variable-angle footage.
+- Match-level sample size is small. Thousands of frames do not equal thousands of independent matches.
+- Do not randomly split frames from the same match across train/validation/test.
+- Preserve the official match-level split; report per-match results and uncertainty.
+- A good result on this dataset cannot establish accuracy on professional competitions, broadcast clips, or any referee-decision class.
+
+## 5. Safe next step — metadata-first, no media
+
+Before any file access:
+1. Obtain explicit user authorization for the Hugging Face access-condition acceptance step, if the dataset remains gated.
+2. Pin the upstream code repository commit and dataset revision/tag `v1.2` immutably.
+3. Inspect the dataset file manifest and sizes without downloading media.
+4. Select only the smallest MOT 4-minute subset needed for a first parser/benchmark proof, subject to the access gate and license attribution.
+5. Verify checksums, frame counts, FPS, resolution, annotation schema, and video-to-annotation frame alignment for the selected files.
+6. Keep media outside the NOVA REF app repository; never bundle the dataset in the APK.
+7. Build offline parsers and evaluation reports for MOT/GSR/BAS separately.
+8. Exclude interpolated `ball/` trajectories from ground-truth accuracy metrics.
+9. Do not use user-uploaded NOVA REF clips as training data or send them to any service.
+10. Do not change the referee decision gate.
+
+## 6. Acceptance checklist for any future benchmark
+
+- [ ] Explicit authorization for gated HF account-information sharing conditions.
+- [ ] Immutable code commit SHA and dataset revision v1.2 resolved.
+- [ ] File manifest and sizes recorded.
+- [ ] CC BY 4.0 attribution/notice added.
+- [ ] Smallest required subset selected; no full 145 GB download.
+- [ ] SHA-256 checksums and frame metadata verified.
+- [ ] Official match-disjoint split retained.
+- [ ] GSR/BAS/MOT parsers tested against source schema.
+- [ ] Ball interpolation explicitly excluded from independent ground truth.
+- [ ] Offline/no-network benchmark test passes.
+- [ ] Results reported per task and per match; no referee-accuracy claims.
+
+## 7. Final status
+
+**CONDITIONAL — DO NOT DOWNLOAD YET.**
+
+The dataset is a promising rights-permissive engineering benchmark, but the current HF file-access gate requires an explicit acceptance decision. The next technically safe action is to pin and inspect metadata, then request authorization before any gated file access. No model is admitted and no referee verdict is enabled.
