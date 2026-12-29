@@ -55,7 +55,7 @@ for (const incidentType of ['OFFSIDE', 'PENALTY', 'FOUL']) {
       model: { ...validatedModel, incidentType },
       ruleset: verifiedRuleset,
     });
-    assert.equal(packet.status, 'EVIDENCE_PACKET_READY_FOR_DECISION_ENGINE');
+    assert.equal(packet.status, 'EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY');
     assert.equal(packet.evidenceComplete, true);
     assert.equal(packet.verdictPermitted, false);
     assert.equal(packet.decision, 'NO_AUTOMATED_REFEREE_VERDICT');
