@@ -22,6 +22,7 @@ No weights or datasets are downloaded, bundled, or integrated by this register. 
 
 | Candidate | Potential contribution | Publicly documented access / licensing signal | Gaps and decision |
 |---|---|---|---|
+| SoccerTrack v2 (AtomScott) | Full-pitch player tracking (MOT), game-state reconstruction (GSR), ball-action spotting (BAS) | Repository states code MIT and videos/annotations CC BY 4.0, both permitting commercial use with attribution; dataset comprises 10 university-level amateur matches (~900 min) of panoramic 4K footage, with per-frame pitch coordinates/IDs/roles and 12 ball-action classes. | **CONDITIONAL DATASET CANDIDATE — BEST CURRENT RIGHTS-CLEAR LEAD.** Before use, pin exact dataset revision and files, verify attribution/CC BY 4.0 notices and provenance, inspect annotation schema and held-out match split. Major domain gap: panoramic full-pitch amateur footage differs from typical broadcast/phone incident clips. Labels are tracking/game-state/action events, not referee adjudications; cannot train verdicts or prove offside/foul decisions. No download or integration yet. |
 | SoccerNet SN-Tracking-2023 | Football player tracking benchmark and annotations | Official SoccerNet repository lists the dataset as public. Public access is not, by itself, a complete redistribution or product-training license grant. | **RESEARCH ONLY.** Obtain and review the exact dataset card, terms, video rights, annotations and intended-use permissions before downloading or training. Not an offside or referee-decision model. |
 | SoccerNet SN-Calibration-2023 | Camera / pitch calibration research benchmark | Listed as public by SoccerNet. | **RESEARCH ONLY.** Verify exact dataset terms, label semantics, calibration protocol, and whether data covers the intended camera domain. Calibration labels do not prove accurate offside geometry on arbitrary clips. |
 | SoccerNet Action Spotting labels/features | Temporal candidate spotting; official task taxonomy includes events such as offside, foul, penalty, goal and ball out | SoccerNet describes action spotting as locating soccer actions in long videos with timestamp labels. | **RESEARCH ONLY.** Sparse action timestamps are not incident adjudication, contact localization, geometry, or law interpretation. Do not train a referee verdict model from event labels alone. |
@@ -33,6 +34,7 @@ No weights or datasets are downloaded, bundled, or integrated by this register. 
 
 ## Research findings that affect the plan
 
+- SoccerTrack v2 is the strongest currently surfaced dataset lead for a rights-cleared engineering benchmark: its repository separates MIT code from CC BY 4.0 videos/annotations and describes commercial use with attribution. Its 10 amateur panoramic matches are useful for exploratory tracking/GSR/BAS evaluation but have significant domain shift and no referee-adjudication labels; not a verdict dataset.
 - SoccerNet is a relevant research ecosystem: its official catalogue includes tracking, camera calibration, action spotting, multi-view foul recognition, game-state reconstruction, and ball-action spotting.
 - Critical rights correction: SoccerNet FAQ explicitly says its datasets are intended for research and are not intended for commercial purposes. Therefore even datasets marked public are not admitted for NOVA REF product training/evaluation under the current rights posture unless separate written permissions cover the exact use. Some protected video datasets additionally require per-repository NDA approval.
 - SoccerNet action spotting includes an offside event class, but a timestamp label is not a verified ball-contact instant, second-last-opponent position, body-part localization, camera calibration, or an adjudicated offside outcome.
@@ -42,12 +44,13 @@ No weights or datasets are downloaded, bundled, or integrated by this register. 
 
 ## Next technical work — safe order
 
-1. Treat SoccerNet as research literature/protocol reference only for the current product path. Do not request gated access or use SoccerNet data/derived assets for product training/evaluation absent separate written commercial permissions.
-2. Build a rights manifest before any data download. Exclude any asset whose intended training/evaluation/redistribution use is not explicit.
-3. Define separate benchmark tasks: player detection/tracking, ball localization/contact moment, pitch calibration, body-part visibility, and incident classification. Do not merge their scores into one accuracy number.
-4. Create an offline-only evaluation harness using only authorized research material or synthetic software fixtures. Synthetic fixtures test code paths and abstention only, never football accuracy.
-5. Benchmark candidate models in a separate development environment first. Measure Android export/runtime compatibility, model size, latency, memory, thermal behavior and battery before app integration.
-6. Preserve REFEREE_MODEL_NOT_VALIDATED, NO_AUTOMATED_REFEREE_VERDICT, and OFFSIDE_GEOMETRY_NOT_VERIFIABLE until the full incident-specific independent validation gates pass.
+1. Pin and audit SoccerTrack v2's exact dataset revision, file manifest, checksums, annotations, and attribution requirements; use only for non-verdict tracking/GSR/BAS engineering benchmarks after that audit. Do not assume its labels support referee decisions.
+2. Treat SoccerNet as research literature/protocol reference only for the current product path. Do not request gated access or use SoccerNet data/derived assets for product training/evaluation absent separate written commercial permissions.
+3. Build a rights manifest before any data download. Exclude any asset whose intended training/evaluation/redistribution use is not explicit.
+4. Define separate benchmark tasks: player detection/tracking, ball localization/contact moment, pitch calibration, body-part visibility, and incident classification. Do not merge their scores into one accuracy number.
+5. Create an offline-only evaluation harness using only authorized research material or synthetic software fixtures. Synthetic fixtures test code paths and abstention only, never football accuracy.
+6. Benchmark candidate models in a separate development environment first. Measure Android export/runtime compatibility, model size, latency, memory, thermal behavior and battery before app integration.
+7. Preserve REFEREE_MODEL_NOT_VALIDATED, NO_AUTOMATED_REFEREE_VERDICT, and OFFSIDE_GEOMETRY_NOT_VERIFIABLE until the full incident-specific independent validation gates pass.
 
 ## Release status
 
@@ -56,6 +59,10 @@ No model weights or datasets were downloaded or bundled in this work. No user vi
 
 ## Sources reviewed
 
+- SoccerTrack v2 dataset page and task details: https://atomscott.github.io/SoccerTrack-v2/
+- SoccerTrack v2 code license (MIT): https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE
+- SoccerTrack v2 dataset license (CC BY 4.0): https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE-DATA
+- SoccerTrack v2 repository and baseline tooling: https://github.com/AtomScott/SoccerTrack-v2
 - SoccerNet official data catalogue: https://www.soccer-net.org/data
 - SoccerNet FAQ (research-only/non-commercial dataset statement): https://www.soccer-net.org/faq
 - SoccerNet Raw HQ dataset card and NDA limitations: https://huggingface.co/datasets/SoccerNet/SoccerNet_raw_HQ
