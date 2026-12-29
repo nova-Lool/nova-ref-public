@@ -33,6 +33,16 @@ Sources:
 
 ## 3. Candidate decisions
 
+### Newly identified best candidate for engineering benchmarks: SoccerTrack v2
+
+The upstream project states that its code is MIT and its videos/annotations are CC BY 4.0, both permitting commercial use with attribution. It contains 10 full-length university-level amateur matches (~900 minutes) recorded as panoramic 4K footage, per-frame game-state annotations (pitch coordinates, IDs, roles, teams), and 12 ball-action classes. This is a useful candidate for tracking, pitch-coordinate reconstruction, and ball-action spotting experiments after pinning an immutable revision and auditing the actual files. It is not a referee-decision dataset: labels do not establish offside, foul, handball, penalty, DOGSO, or legal adjudication. Its panoramic amateur camera domain differs materially from ordinary broadcast or phone clips. Therefore use it only for component benchmarks and domain-shift analysis, never as proof of referee accuracy.
+
+References:
+- https://github.com/AtomScott/SoccerTrack-v2
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE
+- https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE-DATA
+- https://atomscott.github.io/SoccerTrack-v2/
+
 | Candidate | What it can help with | Verified signal | Decision |
 |---|---|---|---|
 | SoccerNet tracking/calibration/action spotting/MVFouls/BAS | Research benchmarks, labels, task definitions | Dataset access and terms vary; SoccerNet FAQ says data is not for commercial use; some resources require NDA | Do not use as product training/evaluation data under current rights posture |
@@ -159,13 +169,14 @@ Do not promise real-time or unlimited-length processing until measurements suppo
 ## 9. Immediate execution order
 
 1. Keep PR #74 documentation-only until its CI completes.
-2. Correct the candidate register to explicitly mark SoccerNet data as research/non-commercial and NDA-controlled where applicable.
-3. Add automated checks for documentation links and privacy/model admission invariants where practical.
-4. Build a local benchmark harness around the existing pinned generic model; label outputs as observations only.
-5. Search for alternative datasets/models only where code, weights, training data and evaluation rights all permit the intended product use.
-6. Do not download or bundle any uncertain asset.
-7. Do not change the fail-closed referee decision gate.
-8. Do not publish a production APK based on CI alone; require signing/upgrade verification and physical-device testing.
+2. Pin and audit SoccerTrack v2's immutable dataset revision, file manifest, checksums, schema, and attribution before any download; if approved, use it only for MOT/GSR/BAS component benchmarks.
+3. Correct the candidate register to explicitly mark SoccerNet data as research/non-commercial and NDA-controlled where applicable.
+4. Add automated checks for documentation links and privacy/model admission invariants where practical.
+5. Build a local benchmark harness around the existing pinned generic model; label outputs as observations only.
+6. Search for alternative datasets/models only where code, weights, training data and evaluation rights all permit the intended product use.
+7. Do not download or bundle any uncertain asset.
+8. Do not change the fail-closed referee decision gate.
+9. Do not publish a production APK based on CI alone; require signing/upgrade verification and physical-device testing.
 
 ## 10. Current conclusion
 
