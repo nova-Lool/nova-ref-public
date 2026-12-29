@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describeDecisionReadiness, localizeEvidenceRequirement, localizeReadinessReason } from '../src/referee/readinessPresentation.mjs';
 
 test('pending state explains that integrity verification has not completed', () => {
@@ -34,10 +35,20 @@ test('review-ready describes technical evidence readiness only and never a refer
   assert.equal(view.verdictPermitted, false);
 });
 
-test('offside requirements are translated without weakening the geometry gate', () => {
+test('offside requirements and untrusted model-registry reason are translated accurately', () => {
   assert.match(localizeEvidenceRequirement('verified camera calibration'), /معايرة الكاميرا/);
   assert.match(localizeEvidenceRequirement('verified moment the ball was played'), /لحظة لعب/);
   assert.match(localizeReadinessReason('OFFSIDE_GEOMETRY_REQUIREMENTS_NOT_MET'), /هندسة التسلل/);
+  assert.match(
+    localizeReadinessReason('NO_TRUSTED_ADMITTED_INCIDENT_SPECIFIC_MODEL_REGISTRY'),
+    /قائمة موثوقة وموقعة/,
+  );
+});
+
+test('the TypeScript declaration matches the runtime human-review contract', () => {
+  const declaration = readFileSync(new URL('../src/referee/decisionEvidenceGate.d.mts', import.meta.url), 'utf8');
+  assert.match(declaration, /humanReviewRequired: false;/);
+  assert.doesNotMatch(declaration, /humanReviewRequired: true;/);
 });
 
 test('unknown codes remain visible rather than silently disappearing', () => {
