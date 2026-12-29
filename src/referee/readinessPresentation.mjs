@@ -53,6 +53,7 @@ const REASONS = Object.freeze({
   OFFSIDE_GEOMETRY_REQUIREMENTS_NOT_MET: 'متطلبات هندسة التسلل أو قياس عدم اليقين لم تكتمل.',
   'ONLY_ONE_VIEW_AVAILABLE; PARALLAX_OR_OCCLUSION_MAY_REMAIN': 'تتوفر زاوية واحدة فقط؛ قد يؤثر اختلاف المنظور أو الحجب على التقييم.',
   NO_VALIDATED_INCIDENT_SPECIFIC_MODEL_AVAILABLE: 'لا يتوفر نموذج متخصص معتمد ومطابق لنوع الواقعة.',
+  NO_TRUSTED_ADMITTED_INCIDENT_SPECIFIC_MODEL_REGISTRY: 'لا توجد حاليًا قائمة موثوقة وموقعة تثبت اعتماد نموذج متخصص لهذه الواقعة؛ لذلك يظل إصدار الحكم الآلي محظورًا.',
   EVIDENCE_PACKET_READY_FOR_REVIEW_ONLY: 'اجتازت حزمة الأدلة الفحوص التقنية الأولية فقط، وليست حكمًا تحكيميًا.',
 });
 
