@@ -102,6 +102,8 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(screen, /decodeNextLocalEvidenceBatch/);
   assert.match(screen, /maxFrames:100/);
   assert.match(screen, /decodeBatchCount<5/);
+  assert.match(screen, /decodedFrames\.push\(\.\.\.batch\.frames\)/);
+  assert.doesNotMatch(screen, /decodedFrames\.splice\(0,decodedFrames\.length,\.\.\.batch\.frames\)/);
   assert.match(screen, /decodedFrames\.length<500/);
   assert.match(screen, /LOCAL_VIDEO_DECODE_INCOMPLETE/);
   assert.match(screen, /عينة زمنية متباعدة بحد أقصى 500 إطار/);
@@ -200,7 +202,7 @@ test("local analysis can reconstruct persisted frame checkpoints after app proce
   assert.match(pipeline, /Return the complete verified checkpoint set/);
   assert.match(pipeline, /job\.checkpoints\.map/);
   assert.match(pipeline, /resolveLocalDecodedFrames/);
-  assert.match(screen, /decodedFrames\.splice\(0,decodedFrames\.length,\.\.\.batch\.frames\)/);
+  assert.match(screen, /decodedFrames\.push\(\.\.\.batch\.frames\)/);
 });
 
 test("cancelling a local analysis marks its job terminal and deletes only its private frames", () => {
