@@ -35,13 +35,15 @@ Sources:
 
 ### Newly identified best candidate for engineering benchmarks: SoccerTrack v2
 
-The upstream project states that its code is MIT and its videos/annotations are CC BY 4.0, both permitting commercial use with attribution. It contains 10 full-length university-level amateur matches (~900 minutes) recorded as panoramic 4K footage, per-frame game-state annotations (pitch coordinates, IDs, roles, teams), and 12 ball-action classes. This is a useful candidate for tracking, pitch-coordinate reconstruction, and ball-action spotting experiments after pinning an immutable revision and auditing the actual files. It is not a referee-decision dataset: labels do not establish offside, foul, handball, penalty, DOGSO, or legal adjudication. Its panoramic amateur camera domain differs materially from ordinary broadcast or phone clips. Therefore use it only for component benchmarks and domain-shift analysis, never as proof of referee accuracy.
+The upstream project separates MIT source code from CC BY 4.0 dataset files, with attribution required. The live Hugging Face card identifies release v1.2, 934 minutes across 10 university-level amateur matches, and 145 GB total size. Importantly, Hugging Face currently requires authenticated acceptance to share account information before file access. Do not accept this condition on the user's behalf or bypass it. The MOT component is a curated 4-minute-per-match subset; GSR and BAS align to v1.2 video frames. Auxiliary ball tracks are interpolated between event anchors and are not independent per-frame ground truth. Use only after access authorization, immutable revision pinning, and metadata/checksum audit; prefer the smallest MOT subset for the first component benchmark. This is not a referee-decision dataset: labels do not establish offside, foul, handball, penalty, DOGSO, or legal adjudication. Panoramic amateur camera domain differs materially from broadcast/phone clips. Never claim referee accuracy.
 
 References:
 - https://github.com/AtomScott/SoccerTrack-v2
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE
 - https://github.com/AtomScott/SoccerTrack-v2/blob/main/LICENSE-DATA
 - https://atomscott.github.io/SoccerTrack-v2/
+- https://huggingface.co/datasets/atomscott/soccertrack-v2
+- Detailed audit: docs/ai/SOCCERTRACK_V2_DATASET_AUDIT.md
 
 | Candidate | What it can help with | Verified signal | Decision |
 |---|---|---|---|
