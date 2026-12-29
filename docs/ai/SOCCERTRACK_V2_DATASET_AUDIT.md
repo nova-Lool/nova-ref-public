@@ -140,3 +140,34 @@ The repackage README claims that source annotations are unchanged in value and o
 - TrackBench's CC BY 4.0 declaration and upstream data-license statement were observed, but attribution and provenance still need to be preserved in any benchmark output.
 
 **Decision:** TrackBench is a metadata-inspected candidate only. Do not integrate or train from it until the full immutable revision, row-count discrepancy, actual Parquet schema/rows, frame-index mapping, video hashes, and source parity have been verified. Keep it separate from user-uploaded evidence and do not use it to validate referee decisions.
+
+## 10. Android local vision/decoder CI evidence — 2026-12-30
+
+Workflow run: https://github.com/nova-Lool/nova-ref-public/actions/runs/52628425853  
+Run ID: `52628425853`; tested commit: `f7dd2fed155595ef3620af709529ab817acbc1dc`.  
+Artifact: `nova-ref-local-decoder-instrumentation` (artifact ID `18191252933`), archive SHA-256 reported by GitHub: `49cb98212960f3abb235774131627618035e8eac90b622ad72aed4593a69c4e0`.
+
+The completed Android job reports success for all workflow steps, including local fixture generation, instrumentation setup, pinned offline-model installation, MediaPipe x86_64 APK packaging verification, emulator KVM setup, instrumentation execution, and report upload.
+
+The downloaded Gradle HTML report was inspected:
+- Total: 10 tests, 0 failures, 0 skipped; 100% success.
+- 9 decoder tests: MP4, MOV, WebM, presentation-timestamp seeking/resume, long-batch memory bound, cancellation-scoped frame-directory cleanup, partial-output cleanup after decode failure, and rotation metadata at 90/180/270 degrees.
+- 1 runtime smoke test: packaged model executes on a synthetic bitmap.
+- Device reported by the report: `emulator-5554 - 15` (Android 15 emulator).
+- Reported total duration: 3.532 seconds.
+
+### Interpretation and limits
+
+This is verified CI evidence for the decoder pipeline and a basic packaged-model runtime smoke test on an Android emulator. It is **not** a football perception benchmark: no real match frames, player/ball ground-truth comparison, camera calibration score, tracking metric, event-spotting score, or referee-decision validation was included. It does not establish performance on a physical Android phone.
+
+### Next benchmark gate
+
+Before model integration or any referee verdict change:
+1. Resolve and pin immutable source and dataset revisions for an authorized, minimal SoccerTrack MOT subset.
+2. Read the actual annotation payload and reconcile TrackBench's reported row-count discrepancy.
+3. Verify frame-index mapping, per-sequence frame counts/FPS/resolution, and actual video checksums against metadata.
+4. Run a reproducible offline player-tracking baseline on the official match-disjoint split; report per-match metrics and failures.
+5. Keep ball interpolation out of independent ground truth and do not infer referee outcomes from MOT/GSR/BAS labels.
+6. Preserve all user-video processing on-device; use only separately authorized public benchmark data for research.
+
+**Updated status:** Android emulator decoder/runtime smoke CI passed (10/10). Real-football perception benchmark and physical-device validation remain NOT DONE. No referee model is approved.
