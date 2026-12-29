@@ -185,3 +185,8 @@ Do not promise real-time or unlimited-length processing until measurements suppo
 **NO REFEREE MODEL ADMITTED. NO AUTOMATED REFEREE VERDICT.**
 
 The strongest defensible path is a modular, local-only evidence system with per-task validation and calibrated abstention. The immediate blocker is not merely model architecture: it is the absence of a rights-cleared, representative, adjudicated football dataset and a specialist model independently validated for each incident class.
+
+
+## 11. SoccerTrack v2 access update — 2026-12-29
+
+The account holder reports Hugging Face now displays an explicit access-granted message for SoccerTrack v2 and the v1.2 dataset card. The user-side gate is cleared. This does not complete immutable code-commit pinning, dataset file-manifest inspection, checksum verification, or subset selection. Proceed metadata-first and do not fetch the full 145 GB dataset. Any limited component benchmark must remain offline, outside the app repository, attributed under CC BY 4.0, and restricted to MOT/GSR/BAS engineering metrics. It cannot validate referee decisions or change the fail-closed verdict gate.
