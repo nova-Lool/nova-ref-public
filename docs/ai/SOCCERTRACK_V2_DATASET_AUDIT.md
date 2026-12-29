@@ -99,7 +99,6 @@ Before any file access:
 
 The dataset is a promising rights-permissive engineering benchmark, but the current HF file-access gate requires an explicit acceptance decision. The next technically safe action is to pin and inspect metadata, then request authorization before any gated file access. No model is admitted and no referee verdict is enabled.
 
-
 ## 8. User-confirmed Hugging Face access update — 2026-12-29
 
 The account holder reports that the live Hugging Face dataset page now displays: **“You have been granted access to this dataset”** and the v1.2 dataset card/file sections are visible. This satisfies the previously pending user-side access-condition step; do not continue to describe the access gate as pending for this account.
@@ -107,3 +106,37 @@ The account holder reports that the live Hugging Face dataset page now displays:
 This confirmation is not a file-manifest or checksum audit. No dataset payload has been downloaded by this repository workflow, and no authenticated Hugging Face transfer is available through the connected GitHub tools. Next safe action is metadata-only: pin the upstream code commit and v1.2 dataset revision, inspect exact file names/sizes and choose the smallest MOT subset, then obtain and verify checksums/frame metadata before any limited authorized download. Never download all 145 GB. Keep the data outside the app repository and preserve CC BY 4.0 attribution. Do not use `ball/` interpolations as independent ground truth. No referee-verdict scope changes.
 
 **Updated status:** HF access confirmed by account holder; dataset manifest/checksum audit and any subset download remain NOT DONE.
+
+## 9. TrackBench repackage metadata audit — 2026-12-30
+
+A separate public TrackBench repackage was inspected at:
+https://huggingface.co/datasets/trackbench/soccertrack_v2
+
+The repackage README claims that source annotations are unchanged in value and only the container changed to Parquet. It describes:
+- `annotations/boxes.parquet`: per-box labels, including sequence, zero-based frame, timestamp, track ID, pixel-space x/y/w/h, state, visibility, ignore, and source_conf/source_class fields.
+- `sequences.parquet`, `splits.parquet`, and `videos/index.parquet`.
+- Videos are claimed to be byte-for-byte copies of the originals.
+- MOT is the only task represented by this repackage; it does not provide referee adjudication.
+
+### Metadata observed
+- README count: 10 sequences, 59,842 frames, 1,316,524 boxes, 220 tracks.
+- Dataset viewer separately displays 1,316,554 rows. This is a 30-row discrepancy and remains unexplained; do not choose either count as independently verified.
+- File metadata observed for `annotations/boxes.parquet`: 11.6 MB; SHA-256 `f03e028fa0458e9119250589c8442e95a0fccdaf50951cffa09fc19da8c3b6ce`.
+- File metadata observed for `videos/index.parquet`: 4.94 KB; SHA-256 `852e949e427322987975328480681a435ec07d57640246854b3f0615dee7fa8b`.
+- The visible TrackBench revision identifier was short hash `0cc75b4`; its full immutable commit SHA was not resolved during this audit.
+- The smallest video shown in the file listing was `118577.mp4`, approximately 270 MB. This is only a preliminary candidate, not proof that its annotation subset is the smallest or that the source-to-repackage mapping is correct.
+
+### Schema compatibility findings
+- Upstream SoccerTrack MOT documentation describes 1-indexed MOTChallenge frame numbers and class `1=person`, `-1=ignored`.
+- TrackBench explicitly documents zero-indexed frames and says boxes may be fractional or extend beyond image boundaries.
+- Therefore a direct comparison requires an explicit frame-index conversion test and preservation of ignored/out-of-frame rows. A parser that rejects these valid source semantics would silently bias the benchmark.
+- The repository validator is only a legacy MOTChallenge text/seqinfo parser; it is not yet a TrackBench Parquet reader or a source-to-repackage parity checker.
+
+### Current verification boundary
+- No Parquet payload was downloaded or read.
+- No actual video was downloaded or decoded for dataset parity.
+- No row-by-row source-to-repackage comparison, annotation count reconciliation, checksum verification against the video index, or tracking benchmark was run.
+- The README's byte-for-byte and unchanged-annotations statements remain maintainer claims, not independently proven facts.
+- TrackBench's CC BY 4.0 declaration and upstream data-license statement were observed, but attribution and provenance still need to be preserved in any benchmark output.
+
+**Decision:** TrackBench is a metadata-inspected candidate only. Do not integrate or train from it until the full immutable revision, row-count discrepancy, actual Parquet schema/rows, frame-index mapping, video hashes, and source parity have been verified. Keep it separate from user-uploaded evidence and do not use it to validate referee decisions.
