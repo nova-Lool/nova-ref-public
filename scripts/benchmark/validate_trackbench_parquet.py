@@ -21,31 +21,40 @@ REQUIRED = {
 }
 
 
+def _exact_integer(value: object, field: str, row_index: int) -> int:
+    """Accept integer-valued numeric scalars, but never truncate or accept bool."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"row {row_index}: {field} must be an exact integer")
+    if isinstance(value, float) and (not math.isfinite(value) or not value.is_integer()):
+        raise ValueError(f"row {row_index}: {field} must be an exact integer")
+    return int(value)
+
+
 def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
     total = 0
     per_sequence: Counter[str] = Counter()
     frames: dict[str, set[int]] = {}
     tracks: dict[str, set[int]] = {}
     ignored = 0
+    missing_visibility = 0
 
     for index, row in enumerate(rows, start=1):
         missing = REQUIRED.difference(row)
         if missing:
             raise ValueError(f"row {index}: missing columns: {', '.join(sorted(missing))}")
-        sequence = str(row["sequence"])
+        sequence = str(row["sequence"]).strip()
         if not sequence:
             raise ValueError(f"row {index}: empty sequence")
+        frame = _exact_integer(row["frame"], "frame", index)
+        track_id = _exact_integer(row["track_id"], "track_id", index)
         try:
-            frame = int(row["frame"])
-            track_id = int(row["track_id"])
             timestamp = float(row["timestamp"])
             x, y, width, height = (float(row[k]) for k in ("x", "y", "w", "h"))
-            visibility = float(row["visibility"])
             source_conf = float(row["source_conf"])
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"row {index}: invalid numeric field") from exc
 
-        numeric = (timestamp, x, y, width, height, visibility, source_conf)
+        numeric = (timestamp, x, y, width, height, source_conf)
         if not all(math.isfinite(v) for v in numeric):
             raise ValueError(f"row {index}: non-finite numeric field")
         if frame < 0:
@@ -56,16 +65,30 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
             raise ValueError(f"row {index}: box width and height must be positive")
         if timestamp < 0:
             raise ValueError(f"row {index}: timestamp must be non-negative")
-        if not 0.0 <= visibility <= 1.0:
-            raise ValueError(f"row {index}: visibility must be in [0,1]")
+
+        visibility_value = row["visibility"]
+        if visibility_value is None:
+            missing_visibility += 1
+        else:
+            try:
+                visibility = float(visibility_value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"row {index}: visibility must be numeric or null") from exc
+            if not math.isfinite(visibility) or not 0.0 <= visibility <= 1.0:
+                raise ValueError(f"row {index}: visibility must be finite and in [0,1]")
+
         ignore = row["ignore"]
-        if not isinstance(ignore, (bool, int)) or int(ignore) not in (0, 1):
-            raise ValueError(f"row {index}: ignore must be boolean or 0/1")
+        if isinstance(ignore, bool):
+            ignored_flag = ignore
+        elif isinstance(ignore, int) and ignore in (0, 1):
+            ignored_flag = bool(ignore)
+        else:
+            raise ValueError(f"row {index}: ignore must be boolean or integer 0/1")
 
         per_sequence[sequence] += 1
         frames.setdefault(sequence, set()).add(frame)
         tracks.setdefault(sequence, set()).add(track_id)
-        ignored += int(bool(ignore))
+        ignored += int(ignored_flag)
         total += 1
 
     if total == 0:
@@ -83,6 +106,7 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
             for name in sorted(per_sequence)
         },
         "ignored_rows": ignored,
+        "null_visibility_rows": missing_visibility,
         "status": "SCHEMA_VALIDATION_ONLY_NOT_TRACKING_SCORE",
     }
 
