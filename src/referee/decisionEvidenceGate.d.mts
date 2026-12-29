@@ -45,7 +45,7 @@ export interface EvidenceGateInput {
 export interface EvidenceGateResult {
   status: ReadinessStatus;
   verdictPermitted: false;
-  humanReviewRequired: true;
+  humanReviewRequired: false;
   reasons: readonly string[];
   missingEvidence: readonly string[];
   decision: 'NO_AUTOMATED_REFEREE_VERDICT';
