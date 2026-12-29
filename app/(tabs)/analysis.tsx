@@ -150,7 +150,7 @@ export default function AnalysisRoomScreen(){
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
     decodeBatchCount+=1;
     decodedRotationDegrees=batch.rotationDegrees;
-    decodedFrames.splice(0,decodedFrames.length,...batch.frames);
+    decodedFrames.push(...batch.frames);
     decodedEndOfStream=batch.endOfStream;
     setVisionTotalFrames(decodedFrames.length);
    }
