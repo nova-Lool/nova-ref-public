@@ -70,7 +70,7 @@ test('even a hypothetically validated model does not depend on an in-app human r
     humanReviewAvailable: true,
   };
   const result = evaluateDecisionReadiness(input);
-  assert.equal(result.status, 'REVIEW_READY');
+  assert.equal(result.status, 'REFEREE_MODEL_NOT_VALIDATED');
   assert.equal(result.verdictPermitted, false);
   assert.equal(result.decision, 'NO_AUTOMATED_REFEREE_VERDICT');
 });
