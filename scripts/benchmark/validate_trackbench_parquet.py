@@ -37,6 +37,7 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
     frames: dict[str, set[int]] = {}
     tracks: dict[str, set[int]] = {}
     ignored = 0
+    null_visibility_rows = 0
 
     for index, row in enumerate(rows, start=1):
         missing = REQUIRED.difference(row)
@@ -50,12 +51,13 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
         try:
             timestamp = float(row["timestamp"])
             x, y, width, height = (float(row[k]) for k in ("x", "y", "w", "h"))
-            visibility = float(row["visibility"])
+            visibility_raw = row["visibility"]
+            visibility = None if visibility_raw is None else float(visibility_raw)
             source_conf = float(row["source_conf"])
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"row {index}: invalid numeric field") from exc
 
-        numeric = (timestamp, x, y, width, height, visibility, source_conf)
+        numeric = (timestamp, x, y, width, height, source_conf) + (() if visibility is None else (visibility,))
         if not all(math.isfinite(v) for v in numeric):
             raise ValueError(f"row {index}: non-finite numeric field")
         if frame < 0:
@@ -66,8 +68,10 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
             raise ValueError(f"row {index}: box width and height must be positive")
         if timestamp < 0:
             raise ValueError(f"row {index}: timestamp must be non-negative")
-        if not 0.0 <= visibility <= 1.0:
-            raise ValueError(f"row {index}: visibility must be in [0,1]")
+        if visibility is None:
+            null_visibility_rows += 1
+        elif not 0.0 <= visibility <= 1.0:
+            raise ValueError(f"row {index}: visibility must be in [0,1] or null")
         ignore = row["ignore"]
         if not isinstance(ignore, (bool, int)) or int(ignore) not in (0, 1):
             raise ValueError(f"row {index}: ignore must be boolean or 0/1")
@@ -93,6 +97,7 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
             for name in sorted(per_sequence)
         },
         "ignored_rows": ignored,
+        "null_visibility_rows": null_visibility_rows,
         "status": "SCHEMA_VALIDATION_ONLY_NOT_TRACKING_SCORE",
     }
 
