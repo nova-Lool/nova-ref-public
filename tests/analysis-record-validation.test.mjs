@@ -73,6 +73,21 @@ test('accepts more than the legacy 48-frame limit up to the 450-frame coarse-sca
   assert.deepEqual(validateAnalysisProvenance(input), { valid: true, error: null });
 });
 
+test('accepts the exact 450-frame maximum used by the bounded coarse scan', () => {
+  const input = validInput();
+  input.frames = Array.from({ length: 450 }, (_, index) => {
+    const frame = validInput().frames[0];
+    const timestampSeconds = index + 0.5;
+    return {
+      ...frame,
+      imageFileName: 'frame-' + String(index + 1).padStart(4, '0') + '.png',
+      timestampSeconds,
+      result: { ...frame.result, timestampSeconds },
+    };
+  });
+  assert.deepEqual(validateAnalysisProvenance(input), { valid: true, error: null });
+});
+
 test('rejects empty and over-limit frame collections', () => {
   const empty = validInput();
   empty.frames = [];
