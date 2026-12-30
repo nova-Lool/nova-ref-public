@@ -6,7 +6,7 @@ export function validateAnalysisProvenance(input) {
   if (!input || typeof input !== 'object') return failure('ANALYSIS_INPUT_INVALID');
   if (!/^case-[a-z0-9-]+$/.test(input.evidenceId ?? '')) return failure('INVALID_EVIDENCE_ID');
   if (!/^[a-f0-9]{64}$/i.test(input.sourceVideoSha256 ?? '')) return failure('INVALID_SOURCE_VIDEO_SHA256');
-  if (!Array.isArray(input.frames) || input.frames.length < 1 || input.frames.length > 48) {
+  if (!Array.isArray(input.frames) || input.frames.length < 1 || input.frames.length > 450) {
     return failure('INVALID_ANALYSIS_FRAME_COUNT');
   }
 
@@ -145,7 +145,7 @@ export function validateStoredAnalysisRecord(record, expectedFileName) {
     return failure('UNSAFE_OR_UNKNOWN_DECISION_PROVENANCE');
   }
   if (typeof record.modelId !== 'string' || record.modelId.length === 0) return failure('INVALID_MODEL_ID');
-  if (!Array.isArray(record.frames) || record.frames.length < 1 || record.frames.length > 48 ||
+  if (!Array.isArray(record.frames) || record.frames.length < 1 || record.frames.length > 450 ||
       record.frameCount !== record.frames.length) return failure('INVALID_STORED_FRAME_COUNT');
   if (!Number.isInteger(record.detectionCount) || record.detectionCount < 0) return failure('INVALID_DETECTION_COUNT');
   if (!Array.isArray(record.limitations) || !record.limitations.every(item => typeof item === 'string')) {
