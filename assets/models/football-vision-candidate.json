@@ -168,6 +168,64 @@
         "Camera calibration output alone does not establish ball-play time, player body-part positions, offside, contact, or any referee decision",
         "No independent match-separated benchmark or uncertainty/abstention calibration has been run"
       ]
+    },
+    {
+      "id": "totorotibo84-box2boxcam-yolo26s-football-ball-detection",
+      "source": "https://huggingface.co/Totorotibo84/box2boxcam-football-ball-detection",
+      "datasetSource": "https://huggingface.co/datasets/Totorotibo84/box2boxcam-football-ball-detection-dataset",
+      "sourceModelFamily": "YOLO26s",
+      "declaredClasses": [
+        "Ball"
+      ],
+      "declaredCodeLicense": "AGPL-3.0 (YOLO26/Ultralytics-derived; exact artifact rights review required)",
+      "datasetLicense": "CC-BY-4.0 for author's images and annotations; third-party video rights not included",
+      "artifactFormatsObserved": [
+        "PyTorch .pt",
+        "Core ML FP16 with NMS"
+      ],
+      "androidRuntime": null,
+      "conversionStatus": "NOT_RUN",
+      "publishedEvaluation": {
+        "split": "author-reported held-out amateur match test, 396 frames, 219 ball instances",
+        "confidenceThreshold": 0.25,
+        "truePositives": 100,
+        "falsePositives": 103,
+        "recall": 0.457,
+        "precision": 0.493,
+        "smallBallInstancesAtMost16px": 149,
+        "smallBallDetected": 57,
+        "smallBallRecall": 0.383
+      },
+      "separateBlurredSplitReported": {
+        "truePositives": 82,
+        "falsePositives": 4,
+        "confidenceThreshold": 0.55,
+        "note": "Separate blurred test split; not directly comparable to the unblurred 0.25-threshold result."
+      },
+      "domain": "Amateur/grassroots sideline phone footage; broadcast TV performance not established",
+      "heldOutBenchmark": "PUBLISHER_REPORTED_SMALL_TEST_ONLY",
+      "physicalDeviceBenchmark": "NOT_RUN",
+      "status": "RESEARCH_CANDIDATE_ONLY",
+      "approval": "NOT_APPROVED",
+      "blockers": [
+        "Ball-only detector; does not detect players, referees, contact, or issue referee decisions",
+        "Published unblurred held-out test is small (396 frames, 219 balls) and reports 100 TP and 103 FP at confidence 0.25; precision and recall are insufficient to enable decision logic",
+        "Small-ball recall is limited: 57 of 149 instances at or below 16 pixels were detected in the reported test",
+        "A separate blurred split reports 82 TP and 4 FP at confidence 0.55; it is a different split and must not be conflated with the unblurred result",
+        "Training and evaluation data cover a limited number of amateur matches and one phone capture setup; generalization is unproven",
+        "No ONNX or LiteRT conversion, numerical parity, Android CPU/GPU runtime, or physical-device benchmark",
+        "AGPL-3.0 obligations and redistribution rights for exact code, weights, dependencies, and derived artifacts require legal review",
+        "Dataset CC BY 4.0 claim applies to the author's images/annotations; rights to third-party source videos are not included"
+      ],
+      "requiredBeforeApproval": [
+        "Pin exact repository revision and artifact SHA-256 after authorized retrieval",
+        "Complete AGPL and third-party component license review",
+        "Run independent match-separated evaluation across varied phones, pitches, lighting, motion blur, occlusion, and broadcast footage",
+        "Report per-size precision/recall, false-positive rate, localization error, and calibrated uncertainty",
+        "Convert to ONNX or LiteRT and produce reproducible numerical parity results",
+        "Measure offline Android latency, peak memory, thermal behavior, battery impact, and crash rate",
+        "Keep referee-decision logic disabled until ball tracking and event-time evidence are independently validated"
+      ]
     }
   ]
 }
