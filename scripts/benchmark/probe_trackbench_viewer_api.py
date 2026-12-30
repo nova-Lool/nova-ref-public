@@ -60,10 +60,35 @@ def inspect_split(config: str, split: str) -> dict[str, Any]:
     size_payload = get_json("size", common)
     size = size_payload.get("size")
     if not isinstance(size, dict):
-        raise RuntimeError(f"No size metadata for {config}/{split}")
+        raise RuntimeError(
+            f"No size metadata for {config}/{split}; response keys={sorted(size_payload.keys())}"
+        )
+
+    # datasets-server /size returns counts nested under configs[].splits[],
+    # not necessarily as a top-level size.num_examples field.
     reported_count = size.get("num_examples")
     if not isinstance(reported_count, int):
-        raise RuntimeError(f"Viewer did not provide an exact num_examples for {config}/{split}")
+        configs = size.get("configs")
+        if isinstance(configs, list):
+            for config_item in configs:
+                if not isinstance(config_item, dict) or config_item.get("config") != config:
+                    continue
+                split_items = config_item.get("splits")
+                if isinstance(split_items, list):
+                    for split_item in split_items:
+                        if (
+                            isinstance(split_item, dict)
+                            and split_item.get("split") == split
+                            and isinstance(split_item.get("num_examples"), int)
+                        ):
+                            reported_count = split_item["num_examples"]
+                            break
+                break
+    if not isinstance(reported_count, int):
+        raise RuntimeError(
+            f"Viewer did not provide an exact num_examples for {config}/{split}; "
+            f"size keys={sorted(size.keys())}"
+        )
 
     first = get_json("rows", {**common, "offset": "0", "length": str(SAMPLE_SIZE)})
     last_offset = max(0, reported_count - SAMPLE_SIZE)
@@ -135,7 +160,7 @@ def main() -> int:
         "viewer_page_expected_rows": args.expected_viewer_rows,
         "delta_vs_card": total - args.expected_card_rows,
         "delta_vs_viewer": total - args.expected_viewer_rows,
-        "row_count_reconciled": total == args.expected_card_rows == args.expected_viewer_rows,
+        "matches_dataset_card_count": total == args.expected_card_rows,\n        "matches_previous_viewer_count": total == args.expected_viewer_rows,\n        "matches_either_reference_count": total in (args.expected_card_rows, args.expected_viewer_rows),
         "limitations": [
             "No Parquet payload or video was downloaded.",
             "Metadata row counts do not prove source-to-repackage annotation parity.",
