@@ -123,6 +123,51 @@
       ],
       "postprocessContract": "Keep model forward output as three raw tensors; implement deterministic, separately tested local postprocessing (thresholding, local maxima, top-k, coordinate decode, inverse letterbox) on-device. Do not export PyTorch detect/NMS branch.",
       "conversionStatus": "NOT_RUN_NO_CHECKPOINT_HASH"
+    },
+    {
+      "id": "mguti97-pnlcalib-single-view-field-calibration",
+      "source": "https://github.com/mguti97/PnLCalib",
+      "sourceRevision": "v1.0.0",
+      "purpose": "SOCCER_PITCH_KEYPOINT_AND_LINE_CAMERA_CALIBRATION_ONLY",
+      "architecture": "HRNet-derived keypoint heatmap and field-line segmentation networks followed by camera/field registration and PnL geometric refinement",
+      "selectedArtifacts": [
+        {
+          "name": "SV_FT_WP_kp",
+          "bytes": 264955430,
+          "sha256": "bdb53e59089f8a323ff1a4797851c2efc4e04d20f4dbf5817b426e9d7dfa3121"
+        },
+        {
+          "name": "SV_FT_WP_lines",
+          "bytes": 264848678,
+          "sha256": "774f7363c27d58e2015c66796541901fc8d818e6bc9c0a7eb705215fc1401798"
+        }
+      ],
+      "combinedArtifactBytes": 529804108,
+      "codeLicense": "GPL-2.0-or-later",
+      "modelWeightsLicense": "CC-BY-4.0",
+      "declaredTrainingSources": [
+        "SoccerNet-Calibration",
+        "WorldCup-2014",
+        "TS-WorldCup",
+        "WorldPose"
+      ],
+      "publisherRightsStatement": "Publisher states released weights are CC BY 4.0 and that the weights contain no footage and carry no further restrictions despite an expired research agreement for the base SoccerNet-Calibration data.",
+      "androidRuntime": null,
+      "conversionStatus": "NOT_RUN",
+      "heldOutBroadcastBenchmark": "NOT_RUN",
+      "phoneVideoDomainBenchmark": "NOT_RUN",
+      "physicalDeviceBenchmark": "NOT_RUN",
+      "status": "RESEARCH_CANDIDATE_ONLY",
+      "approval": "NOT_APPROVED",
+      "blockers": [
+        "Two selected single-view model artifacts total 529,804,108 bytes (about 505 MiB), unsuitable for direct APK bundling without a validated smaller conversion or delivery design",
+        "No ONNX or LiteRT export, numerical parity, quantization, or Android runtime test has been performed",
+        "The repository code is GPL-2.0-or-later; any copied or linked code must be reviewed for project-wide distribution obligations and third-party component licenses",
+        "The publisher's CC BY 4.0 weight statement and no-further-restrictions statement are recorded, but exact rights and attribution obligations must be retained with any redistributed artifact",
+        "The model targets soccer broadcast field registration; phone recordings, cropped clips, zoom/pan, non-standard camera views, lens distortion, and incomplete field visibility are unvalidated",
+        "Camera calibration output alone does not establish ball-play time, player body-part positions, offside, contact, or any referee decision",
+        "No independent match-separated benchmark or uncertainty/abstention calibration has been run"
+      ]
     }
   ]
 }
