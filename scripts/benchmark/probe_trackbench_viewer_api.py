@@ -160,7 +160,9 @@ def main() -> int:
         "viewer_page_expected_rows": args.expected_viewer_rows,
         "delta_vs_card": total - args.expected_card_rows,
         "delta_vs_viewer": total - args.expected_viewer_rows,
-        "matches_dataset_card_count": total == args.expected_card_rows,\n        "matches_previous_viewer_count": total == args.expected_viewer_rows,\n        "matches_either_reference_count": total in (args.expected_card_rows, args.expected_viewer_rows),
+        "matches_dataset_card_count": total == args.expected_card_rows,
+        "matches_previous_viewer_count": total == args.expected_viewer_rows,
+        "matches_either_reference_count": total in (args.expected_card_rows, args.expected_viewer_rows),
         "limitations": [
             "No Parquet payload or video was downloaded.",
             "Metadata row counts do not prove source-to-repackage annotation parity.",
