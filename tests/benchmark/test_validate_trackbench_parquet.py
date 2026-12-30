@@ -89,6 +89,11 @@ class TrackBenchParquetContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "track_id must be an integer"):
             validate_rows([row(track_id=False)])
 
+    def test_accepts_null_visibility_and_reports_it(self):
+        result = validate_rows([row(visibility=None)])
+        self.assertEqual(result["rows"], 1)
+        self.assertEqual(result["null_visibility_rows"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
