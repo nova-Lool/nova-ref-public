@@ -55,6 +55,49 @@ def discover_splits() -> list[dict[str, str]]:
     return splits
 
 
+def extract_split_row_count(size: dict[str, Any], config: str, split: str) -> int | None:
+    """Read the exact row count from datasets-server /size response variants.
+
+    Hugging Face names this field num_rows (not num_examples). With a config
+    query, the response may expose size.splits; without one it may expose
+    size.configs[].splits. Keep the older num_examples alias as a defensive
+    compatibility fallback.
+    """
+    def count_from(item: Any) -> int | None:
+        if not isinstance(item, dict):
+            return None
+        for key in ("num_rows", "num_examples"):
+            value = item.get(key)
+            if type(value) is int:
+                return value
+        return None
+
+    direct = count_from(size)
+    if direct is not None:
+        return direct
+
+    split_items = size.get("splits")
+    if isinstance(split_items, list):
+        for item in split_items:
+            if isinstance(item, dict) and item.get("split") == split:
+                value = count_from(item)
+                if value is not None:
+                    return value
+
+    configs = size.get("configs")
+    if isinstance(configs, list):
+        for config_item in configs:
+            if isinstance(config_item, dict) and config_item.get("config") == config:
+                nested_splits = config_item.get("splits")
+                if isinstance(nested_splits, list):
+                    for item in nested_splits:
+                        if isinstance(item, dict) and item.get("split") == split:
+                            value = count_from(item)
+                            if value is not None:
+                                return value
+    return None
+
+
 def inspect_split(config: str, split: str) -> dict[str, Any]:
     common = {"dataset": DATASET, "config": config, "split": split}
     size_payload = get_json("size", common)
@@ -64,41 +107,10 @@ def inspect_split(config: str, split: str) -> dict[str, Any]:
             f"No size metadata for {config}/{split}; response keys={sorted(size_payload.keys())}"
         )
 
-    # The live datasets-server response may scope /size to one config,
-    # yielding size={config, splits:[{split, num_examples, ...}]}. Also
-    # tolerate the multi-config envelope and a direct count for API variants.
-    reported_count = size.get("num_examples")
-    if type(reported_count) is not int:
-        split_items = size.get("splits")
-        if isinstance(split_items, list):
-            for split_item in split_items:
-                if (
-                    isinstance(split_item, dict)
-                    and split_item.get("split") == split
-                    and type(split_item.get("num_examples")) is int
-                ):
-                    reported_count = split_item["num_examples"]
-                    break
-    if type(reported_count) is not int:
-        configs = size.get("configs")
-        if isinstance(configs, list):
-            for config_item in configs:
-                if not isinstance(config_item, dict) or config_item.get("config") != config:
-                    continue
-                split_items = config_item.get("splits")
-                if isinstance(split_items, list):
-                    for split_item in split_items:
-                        if (
-                            isinstance(split_item, dict)
-                            and split_item.get("split") == split
-                            and type(split_item.get("num_examples")) is int
-                        ):
-                            reported_count = split_item["num_examples"]
-                            break
-                break
+    reported_count = extract_split_row_count(size, config, split)
     if type(reported_count) is not int:
         raise RuntimeError(
-            f"Viewer did not provide an exact num_examples for {config}/{split}; "
+            f"Viewer did not provide an exact num_rows for {config}/{split}; "
             f"size keys={sorted(size.keys())}"
         )
 
