@@ -171,3 +171,23 @@ Before model integration or any referee verdict change:
 6. Preserve all user-video processing on-device; use only separately authorized public benchmark data for research.
 
 **Updated status:** Android emulator decoder/runtime smoke CI passed (10/10). Real-football perception benchmark and physical-device validation remain NOT DONE. No referee model is approved.
+
+
+## 11. TrackBench live schema cross-check — 2026-12-30
+
+The live public dataset card was rechecked at https://huggingface.co/datasets/trackbench/soccertrack_v2.
+
+Observed card metadata:
+- It still reports 10 sequences, 59,842 frames, 1,316,524 boxes, and 220 tracks.
+- The viewer separately reports 1,316,554 rows; the 30-row discrepancy remains unresolved.
+- The displayed schema types include `frame: int32`, `track_id: int32`, `timestamp/x/y/w/h: float64`, `visibility: float32`, and `ignore: bool`.
+- The card explicitly says `visibility` may be empty when the source has no value. The validator now preserves and counts null visibility instead of rejecting it.
+- The card confirms frame indexes start at zero; boxes may be fractional and extend beyond image bounds; track IDs are unique within each sequence.
+- The live page still claims the videos are byte-for-byte originals and annotations unchanged in value, but those claims have not been independently verified against source payloads.
+
+Validator hardening performed on a separate branch:
+- Reject fractional or boolean `frame` and `track_id` values rather than truncating/coercing them.
+- Accept null `visibility` and report its count.
+- Regression tests cover these cases.
+
+**Verification boundary:** this remains a live-card metadata cross-check. No Parquet payload or video was downloaded/read; no payload SHA-256, Parquet row-count reconciliation, frame-to-video decode alignment, or tracking metric has been independently measured. The 30-row discrepancy remains a blocking issue for benchmark admission. No referee-verdict scope changes.
