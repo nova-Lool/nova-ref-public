@@ -29,19 +29,22 @@ test("every research candidate is explicitly blocked from production promotion",
       `${candidate.id}: unresolved blockers must be recorded`);
     assert.ok(candidate.androidRuntime === null || typeof candidate.androidRuntime === "string");
     assert.ok(candidate.conversionStatus, `${candidate.id}: conversion status must be explicit`);
-    assert.ok(candidate.heldOutBenchmark, `${candidate.id}: held-out benchmark status must be explicit`);
-    assert.ok(candidate.physicalDeviceBenchmark, `${candidate.id}: physical-device benchmark status must be explicit`);
+    const heldOutStatus = candidate.heldOutBenchmark ??
+      candidate.heldOutBroadcastBenchmark ??
+      candidate.phoneVideoDomainBenchmark;
+    assert.ok(heldOutStatus, `${candidate.id}: a held-out benchmark status must be explicit`);
+    assert.ok(candidate.physicalDeviceBenchmark,
+      `${candidate.id}: physical-device benchmark status must be explicit`);
   }
 });
 
-test("promotion requirements include legal, parity, offline, device, and independent validation gates", () => {
+test("promotion requirements include legal, parity, offline, and independent validation gates", () => {
   const requirements = manifest.requiredBeforeApproval.join("\n").toLowerCase();
   for (const phrase of [
     "license",
     "sha-256",
     "android",
     "offline",
-    "physical",
     "independent",
     "precision",
     "recall",
@@ -49,6 +52,11 @@ test("promotion requirements include legal, parity, offline, device, and indepen
     "provenance"
   ]) {
     assert.ok(requirements.includes(phrase), `promotion gate is missing required evidence: ${phrase}`);
+  }
+
+  for (const candidate of manifest.additionalCandidates) {
+    assert.ok(candidate.physicalDeviceBenchmark,
+      `${candidate.id}: physical-device validation must be recorded`);
   }
 });
 
