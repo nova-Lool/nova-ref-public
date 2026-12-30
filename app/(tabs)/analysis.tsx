@@ -15,6 +15,7 @@ import {reconcileEvidenceSelection} from '../../src/evidence/newEvidenceSelectio
 import {buildEvidenceTimelineEntries} from '../../src/evidence/evidenceTimeline.mjs';
 import {resolveIfabRuleset} from '../../src/laws/ifabRulesetResolver.mjs';
 import {scanCandidateWindows} from '../../src/vision/candidateEventScanner.mjs';
+import {auditTemporalCoverage} from '../../src/vision/temporalCoverageAudit.mjs';
 import {scanDenseLocalCandidateWindows,type DenseCandidateScanResult} from '../../src/vision/localDenseCandidateScan';
 
 const C={bg:'#070B14',surface:'#0D1625',panel:'#111E30',line:'#263B56',mint:'#75E2CF',cyan:'#6ABCEB',white:'#F3F7FC',muted:'#9EADC2',amber:'#F0C77A',red:'#F08E8E'};
@@ -54,6 +55,7 @@ export default function AnalysisRoomScreen(){
  const [temporalTracking,setTemporalTracking]=useState<TemporalTracklets|null>(null);
  const [performanceSummary,setPerformanceSummary]=useState<ReturnType<typeof summarizeFramePerformance>|null>(null);
  const [candidateScan,setCandidateScan]=useState<ReturnType<typeof scanCandidateWindows>|null>(null);
+ const [temporalCoverage,setTemporalCoverage]=useState<ReturnType<typeof auditTemporalCoverage>|null>(null);
  const [denseScan,setDenseScan]=useState<DenseCandidateScanResult|null>(null);
  const incidentType:IncidentType='OTHER';
  const autoRunAttemptedRef=useRef<Set<string>>(new Set());
@@ -85,7 +87,7 @@ export default function AnalysisRoomScreen(){
   previousSelectedRef.current=selected;
   setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};
   setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
-  setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');
+  setPerformanceSummary(null);setCandidateScan(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');
  },[selected]);
  useEffect(()=>{
   if(!selected){setSavedAnalysis(null);return;}
@@ -120,7 +122,7 @@ export default function AnalysisRoomScreen(){
    :integrityStatus==='running'
     ?{label:'جارٍ التحقق من البصمات…',detail:'يُعاد حساب SHA-256 للفيديو الأصلي والإطارات قبل تشغيل أي رصد.',tone:C.cyan}
     :{label:'لم يبدأ التحقق بعد',detail:'وجود بصمة محفوظة لا يعني أنها تحققت. شغّل الفحص المحلي أولًا؛ لا تُعرض سلامة الأدلة على أنها مؤكدة قبل اكتماله.',tone:C.amber};
- const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setDenseScan(null);setFailedPhase(null);setError('');};
+ const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');};
  const runAutomaticLocalPipeline=async()=>{
   if(!current||visionBusy||audit==='running')return;
   const pipelineStartedAt=Date.now();
@@ -186,7 +188,10 @@ export default function AnalysisRoomScreen(){
    activePhase='tracking';setPipelinePhase('tracking');
    const temporalTracking=buildTemporalTracklets(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
    setTemporalTrackCount(temporalTracking.tracks.length);setTemporalTracking(temporalTracking);
-   const sparseCandidates=scanCandidateWindows(completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections})));
+   const sampledObservations=completed.map(({frame,result})=>({index:frame.index,timestampSeconds:frame.timestampSeconds,timestampBasis:frame.timestampBasis,detections:result.detections}));
+   const coverage=auditTemporalCoverage(sampledObservations);
+   setTemporalCoverage(coverage);
+   const sparseCandidates=scanCandidateWindows(sampledObservations);
    setCandidateScan(sparseCandidates);
    let denseResult:DenseCandidateScanResult|null=null;
    if(sparseCandidates.candidates.length>0){
@@ -215,7 +220,7 @@ export default function AnalysisRoomScreen(){
     modelCalibrationPassed:false,
     humanReviewAvailable:false,
    });
-   const candidateAuditReasons=['GENERIC_CANDIDATE_SCAN_STATUS:'+sparseCandidates.status,'GENERIC_CANDIDATE_COUNT:'+sparseCandidates.candidates.length,...sparseCandidates.candidates.slice(0,100).map(candidate=>'CANDIDATE:'+candidate.candidateType+'@'+candidate.timestampSeconds.toFixed(3)+'s'),...(denseResult?['DENSE_RESCAN_STATUS:'+denseResult.status,'DENSE_RESCAN_WINDOWS:'+denseResult.windows.length,'DENSE_RESCAN_FRAMES:'+denseResult.totalDecodedFrames]:['DENSE_RESCAN_NOT_RUN_NO_CANDIDATES'])];
+   const candidateAuditReasons=['TEMPORAL_COVERAGE_STATUS:'+coverage.status,'TEMPORAL_COVERAGE_MAX_GAP_SECONDS:'+(coverage.maxObservedGapSeconds??'UNKNOWN'),'TEMPORAL_COVERAGE_GAPS_OVER_LIMIT:'+coverage.gapsOverLimit,'GENERIC_CANDIDATE_SCAN_STATUS:'+sparseCandidates.status,'GENERIC_CANDIDATE_COUNT:'+sparseCandidates.candidates.length,...sparseCandidates.candidates.slice(0,100).map(candidate=>'CANDIDATE:'+candidate.candidateType+'@'+candidate.timestampSeconds.toFixed(3)+'s'),...(denseResult?['DENSE_RESCAN_STATUS:'+denseResult.status,'DENSE_RESCAN_WINDOWS:'+denseResult.windows.length,'DENSE_RESCAN_FRAMES:'+denseResult.totalDecodedFrames]:['DENSE_RESCAN_NOT_RUN_NO_CANDIDATES'])];
    const incidentReview={
     incidentType,
     readinessStatus:incidentReviewResult.status,
@@ -348,6 +353,7 @@ export default function AnalysisRoomScreen(){
     <TouchableOpacity accessibilityRole="button" onPress={()=>{cancelRequestedRef.current=true;setError('جارٍ إلغاء التحليل وتنظيف ملفاته المؤقتة…');}} style={{borderWidth:1,borderColor:C.red,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.red,fontWeight:'900'}}>إلغاء وتنظيف / CANCEL & CLEAN</Text></TouchableOpacity>
    </>:null}
    {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>اكتمل الرصد لهذه العينة: {visionResults.length} من {visionTotalFrames} إطارًا · {detectedCount} رصد عام. {savedAnalysisId?'حُفظ سجل الرصد محليًا على الجهاز.':'جارٍ حفظ سجل الرصد المحلي أو تعذر حفظه؛ راجع رسالة الحالة أعلاه.'} تكوّنت {temporalTrackCount} مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين. لا يوجد حكم تحكيمي.</Text>:null}
+   {temporalCoverage?<View style={[panel,{borderColor:temporalCoverage.status==='SAMPLED_TEMPORAL_COVERAGE_ONLY'?'#32645D':'#70522E'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>TEMPORAL COVERAGE AUDIT · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:12,fontWeight:'900'}}>{temporalCoverage.status==='SAMPLED_TEMPORAL_COVERAGE_ONLY'?'فجوات العينة ضمن الحد المحدد':'تغطية العينة الزمنية غير مكتملة أو غير قابلة للتحقق'}</Text><Text style={{color:C.white,fontSize:10}}>إطارات ذات توقيت فعلي: {temporalCoverage.actualTimestampCount}/{temporalCoverage.frameCount} · أكبر فجوة: {temporalCoverage.maxObservedGapSeconds===null?'غير متاح':temporalCoverage.maxObservedGapSeconds.toFixed(2)+' ثانية'} · فجوات أكبر من الحد: {temporalCoverage.gapsOverLimit}</Text><Text style={{color:C.amber,fontSize:9,lineHeight:15}}>حتى عند اجتياز الفحص، هذا لا يعني فحص كل إطار؛ قد تقع واقعة قصيرة بين العينات. لا يُستنتج غياب مخالفة ولا يصدر قرار تحكيمي.</Text></View>:null}
    {candidateScan?<View style={[panel,{borderColor:'#57452A'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>AUTOMATIC EVENT TRIAGE · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:15,fontWeight:'900'}}>فحص مرشحات الوقائع وإعادة المسح المكثف</Text><Text style={{color:C.white,fontSize:11}}>حالة الفحص: {candidateScan.status==='CANDIDATE_WINDOWS_FOUND'?'تم العثور على مرشحات قرب بصري':'لم تظهر مرشحات قرب في العينة'}</Text><Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>عدد المرشحات: {candidateScan.candidates.length} · ليست مخالفات مؤكدة أو لمسات كرة.</Text>{candidateScan.candidates.slice(0,12).map(candidate=><Text key={candidate.candidateId} style={{color:C.muted,fontSize:10}}>• {candidate.candidateType==='PERSON_PROXIMITY_CANDIDATE'?'تقارب بين شخصين':'كرة بالقرب من شخص'} · {candidate.timestampSeconds.toFixed(2)} ثانية · ثقة كشف العناصر {Math.round(candidate.confidence*100)}%</Text>)}{denseScan?<><Text style={{color:C.mint,fontSize:11,fontWeight:'900'}}>إعادة المسح المكثف: {denseScan.status}</Text><Text style={{color:C.white,fontSize:10}}>نوافذ: {denseScan.windows.length} · إطارات مفكوكة: {denseScan.totalDecodedFrames} · زمن الاستدلال: {denseScan.totalInferenceMs.toFixed(1)} ms</Text></>:candidateScan.candidates.length===0?<Text style={{color:C.muted,fontSize:10}}>لم تُشغّل إعادة المسح المكثف لعدم وجود مرشحات في العينة الأولية.</Text>:<Text style={{color:C.amber,fontSize:10}}>إعادة المسح المكثف قيد التنفيذ أو لم تكتمل.</Text>}<Text style={{color:C.amber,fontSize:9,lineHeight:16}}>هذه مؤشرات تقريب هندسي لصناديق الرصد العامة فقط؛ لا تثبت تلامسًا أو مخالفة أو تسللًا. الإطارات المؤقتة تُحذف بعد كل نافذة، ولا يصدر أي قرار تحكيمي.</Text></View>:null}
     {temporalTracking?<View style={{backgroundColor:'#0B1422',borderColor:'#31516C',borderWidth:1,borderRadius:12,padding:12,gap:7}}>
      <Text style={{color:C.cyan,fontWeight:'900',fontSize:11}}>TEMPORAL MOTION EVIDENCE · تحليل حركة بصري محلي</Text>
