@@ -68,3 +68,19 @@ test("FootAndBall Android POC contract is pinned and remains explicitly unconver
   assert.match(poc, /POC_DESIGN_COMPLETE_CONVERSION_NOT_RUN/);
   assert.equal(candidate.approval, "NOT_APPROVED");
 });
+
+test("PnLCalib is registered only as a large research-only camera-calibration candidate", () => {
+  const candidate = manifest.additionalCandidates.find((item) => item.id === "mguti97-pnlcalib-single-view-field-calibration");
+  assert.ok(candidate, "PnLCalib candidate must be tracked");
+  assert.equal(candidate.codeLicense, "GPL-2.0-or-later");
+  assert.equal(candidate.modelWeightsLicense, "CC-BY-4.0");
+  assert.equal(candidate.combinedArtifactBytes, 529804108);
+  assert.equal(candidate.androidRuntime, null);
+  assert.equal(candidate.conversionStatus, "NOT_RUN");
+  assert.equal(candidate.approval, "NOT_APPROVED");
+  assert.equal(candidate.status, "RESEARCH_CANDIDATE_ONLY");
+  assert.equal(candidate.selectedArtifacts.length, 2);
+  assert.ok(candidate.blockers.some((item) => item.includes("529,804,108")));
+  assert.ok(candidate.blockers.some((item) => item.includes("phone recordings")));
+  assert.ok(candidate.blockers.some((item) => item.includes("does not establish")));
+});
