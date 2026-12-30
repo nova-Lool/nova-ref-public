@@ -5,7 +5,6 @@ concurrency:
 on:
   push:
     branches: [main, nova-ref-v2-bootstrap, nova-ref-v4-free-first, feat/nova-ref-professional-workspace, feat/nova-ref-guided-incident-review, feat/nova-ref-zero-friction-local-intake, feat/nova-ref-local-only-port-main, feat/automatic-local-analysis-foundation, feat/local-video-decode-checkpoints, feat/local-pts-frame-decoder]
-  # Validate pull requests targeting any branch in this stacked feature workflow.
   pull_request:
   workflow_dispatch:
 jobs:
@@ -49,6 +48,9 @@ jobs:
         run: npm run test:privacy
       - name: SoccerTrack MOT parser contract tests
         run: python -m unittest discover -s tests/benchmark -p 'test_*.py' -v
+      - name: Probe TrackBench viewer metadata (bounded, no payload downloads)
+        continue-on-error: true
+        run: python scripts/benchmark/probe_trackbench_viewer_api.py
 
   backend:
     runs-on: ubuntu-latest
