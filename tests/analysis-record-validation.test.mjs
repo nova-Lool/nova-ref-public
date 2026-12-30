@@ -134,6 +134,34 @@ test('accepts a structurally valid saved local observation record', async () => 
   assert.deepEqual(validateStoredAnalysisRecord(storedRecord(), 'analysis-123-abc.json'), { valid: true, error: null });
 });
 
+test('accepts the exact 450-frame maximum in persisted local history', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.frames = Array.from({ length: 450 }, (_, index) => ({
+    ...storedRecord().frames[0],
+    index: index + 1,
+    imageFileName: 'frame-' + String(index + 1).padStart(4, '0') + '.png',
+    timestampSeconds: index + 0.5,
+  }));
+  record.frameCount = 450;
+  record.detectionCount = 450;
+  assert.deepEqual(validateStoredAnalysisRecord(record, 'analysis-123-abc.json'), { valid: true, error: null });
+});
+
+test('rejects persisted local history above the 450-frame cap', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.frames = Array.from({ length: 451 }, (_, index) => ({
+    ...storedRecord().frames[0],
+    index: index + 1,
+    imageFileName: 'frame-' + String(index + 1).padStart(4, '0') + '.png',
+    timestampSeconds: index + 0.5,
+  }));
+  record.frameCount = 451;
+  record.detectionCount = 451;
+  assert.equal(validateStoredAnalysisRecord(record, 'analysis-123-abc.json').error, 'INVALID_STORED_FRAME_COUNT');
+});
+
 test('rejects tampered saved record identity, verdict fields, frame hashes and counts', async () => {
   const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
   const wrongId = storedRecord();
