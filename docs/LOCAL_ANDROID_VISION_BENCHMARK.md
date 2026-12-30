@@ -4,7 +4,7 @@
 
 This protocol measures the existing **local, sampled, generic COCO object-detection pipeline** on physical Android devices. It does not validate football-event recognition, player identity, tracking accuracy, or referee decisions. A successful benchmark is performance evidence only.
 
-The current pipeline samples up to 48 saved frames (approximately one requested sample per two seconds), processes them in batches, and builds sparse temporal tracklets. It is not continuous frame-by-frame video analysis.
+The phone-side intake saves up to 48 requested-time preview/evidence thumbnails. The separate Analysis Room then performs an adaptive coarse scan across the complete clip using actual decoder presentation timestamps, with a current cap of 450 frames, followed by generic COCO inference and sparse temporal tracklets. It is not exhaustive frame-by-frame video analysis; brief events may fall between coarse samples. Candidate-window dense rescans, when triggered, are still generic COCO observations and are not incident recognition.
 
 ## Privacy boundary
 
@@ -64,7 +64,7 @@ Also record separately:
 - battery delta;
 - UI stalls, crashes, or out-of-memory events.
 
-Inference FPS is the rate for the sparse sampled frames only. It must never be described as full-video FPS or real-time playback speed. Do not infer detection accuracy from latency, model confidence, or a successful model-load smoke test.
+Inference FPS is the rate for the processed coarse-scan frames only. It must never be described as full-video FPS, exhaustive-frame FPS, or real-time playback speed. Do not infer detection accuracy from latency, model confidence, or a successful model-load smoke test.
 
 ## Test matrix
 
