@@ -124,7 +124,7 @@ export async function saveLocalAnalysis(input: {
     ...(input.performance ? { performance: input.performance } : {}),
     failureCode: null,
     limitations: [
-      'A bounded, evenly-spaced sample of up to 48 frames across the clip was processed; this is not exhaustive frame-by-frame decoding and may miss brief events between samples.',
+      'A bounded adaptive coarse sample of up to 450 frames across the full clip was processed using actual decoder presentation timestamps; this is not exhaustive frame-by-frame analysis and may miss brief events between samples. Dense rescans, when run, cover candidate windows only.',
       'The model is a generic COCO object detector, not a football-specific tracking or referee-decision model.',
       'No foul, handball, penalty, goal, DOGSO, ball-out, or offside verdict is produced.',
       'Offside geometry is not calibrated or verified in this build.',
