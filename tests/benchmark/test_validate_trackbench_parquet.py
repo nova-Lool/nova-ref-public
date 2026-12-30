@@ -75,6 +75,25 @@ class TrackBenchParquetContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no annotation rows"):
             validate_rows([])
 
+    def test_rejects_fractional_frame_instead_of_truncating(self):
+        with self.assertRaisesRegex(ValueError, "frame must be an integer"):
+            validate_rows([row(frame=1.5)])
+
+    def test_rejects_fractional_track_id_instead_of_truncating(self):
+        with self.assertRaisesRegex(ValueError, "track_id must be an integer"):
+            validate_rows([row(track_id=12.5)])
+
+    def test_rejects_boolean_frame_and_track_id(self):
+        with self.assertRaisesRegex(ValueError, "frame must be an integer"):
+            validate_rows([row(frame=True)])
+        with self.assertRaisesRegex(ValueError, "track_id must be an integer"):
+            validate_rows([row(track_id=False)])
+
+    def test_accepts_null_visibility_and_reports_it(self):
+        result = validate_rows([row(visibility=None)])
+        self.assertEqual(result["rows"], 1)
+        self.assertEqual(result["null_visibility_rows"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
