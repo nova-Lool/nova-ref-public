@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 from collections import Counter
+from numbers import Integral
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -19,6 +20,15 @@ REQUIRED = {
     "state", "visibility", "class_name", "category", "ignore",
     "source_conf", "source_class",
 }
+
+
+def _strict_integer(value: object, field: str, row_number: int) -> int:
+    """Accept integer scalars only; never truncate floats or coerce booleans."""
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise ValueError(
+            f"row {row_number}: {field} must be an integer (booleans and fractional values are invalid)"
+        )
+    return int(value)
 
 
 def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
@@ -35,9 +45,9 @@ def validate_rows(rows: Iterable[Mapping[str, object]]) -> dict[str, object]:
         sequence = str(row["sequence"])
         if not sequence:
             raise ValueError(f"row {index}: empty sequence")
+        frame = _strict_integer(row["frame"], "frame", index)
+        track_id = _strict_integer(row["track_id"], "track_id", index)
         try:
-            frame = int(row["frame"])
-            track_id = int(row["track_id"])
             timestamp = float(row["timestamp"])
             x, y, width, height = (float(row[k]) for k in ("x", "y", "w", "h"))
             visibility = float(row["visibility"])
