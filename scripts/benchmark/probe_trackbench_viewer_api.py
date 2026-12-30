@@ -64,10 +64,22 @@ def inspect_split(config: str, split: str) -> dict[str, Any]:
             f"No size metadata for {config}/{split}; response keys={sorted(size_payload.keys())}"
         )
 
-    # datasets-server /size returns counts nested under configs[].splits[],
-    # not necessarily as a top-level size.num_examples field.
+    # The live datasets-server response may scope /size to one config,
+    # yielding size={config, splits:[{split, num_examples, ...}]}. Also
+    # tolerate the multi-config envelope and a direct count for API variants.
     reported_count = size.get("num_examples")
-    if not isinstance(reported_count, int):
+    if type(reported_count) is not int:
+        split_items = size.get("splits")
+        if isinstance(split_items, list):
+            for split_item in split_items:
+                if (
+                    isinstance(split_item, dict)
+                    and split_item.get("split") == split
+                    and type(split_item.get("num_examples")) is int
+                ):
+                    reported_count = split_item["num_examples"]
+                    break
+    if type(reported_count) is not int:
         configs = size.get("configs")
         if isinstance(configs, list):
             for config_item in configs:
@@ -79,12 +91,12 @@ def inspect_split(config: str, split: str) -> dict[str, Any]:
                         if (
                             isinstance(split_item, dict)
                             and split_item.get("split") == split
-                            and isinstance(split_item.get("num_examples"), int)
+                            and type(split_item.get("num_examples")) is int
                         ):
                             reported_count = split_item["num_examples"]
                             break
                 break
-    if not isinstance(reported_count, int):
+    if type(reported_count) is not int:
         raise RuntimeError(
             f"Viewer did not provide an exact num_examples for {config}/{split}; "
             f"size keys={sorted(size.keys())}"
