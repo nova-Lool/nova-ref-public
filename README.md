@@ -1,46 +1,67 @@
 # NOVA REF — Referee Decision Intelligence System
 
-منظومة ثنائية اللغة (العربية / English) لمراجعة وتحليل أدلة الحالات التحكيمية لكرة القدم.
+منظومة ثنائية اللغة (العربية / English) لفحص أدلة الحالات التحكيمية في كرة القدم، مع فصل واضح بين الرصد البصري والاستنتاج التحكيمي.
 
-An evidence-led Arabic/English football refereeing analysis assistant. This repository is a clean source mirror; it does not include the original repository history.
+An Arabic/English football incident evidence-analysis app. NOVA REF is not a football news, league, club, or referee-profile product.
 
-## Project status
+## Product boundary and privacy
 
-**Development only — not production certified.** The presence of application code, database migrations, or an AI integration does not prove that the backend is deployed, that Gemini accepts the configured model/key, or that a real video has completed end-to-end analysis.
+- The user selects a video from the phone; match or league selection is not required for basic evidence intake.
+- Original video, extracted frames, thumbnails, model inputs, detections, tracks, and all media-derived evidence stay in app-private storage on the Android device.
+- The video-analysis path is local-only. It must not send media or derived evidence to Supabase, Gemini, remote AI providers, cloud storage, telemetry, or third-party processors.
+- The legacy cloud `analyze-case` function is fail-closed with `410 LOCAL_ONLY_PRIVACY_LOCK`; do not re-enable cloud inference.
+- Legacy account/authentication or backend scaffolding may exist in the source tree, but it is not an approved path for video evidence or referee analysis. Do not infer that a backend deployment is required for local analysis.
+- No paid inference API, billing activation, payment card, or unlimited-free-compute promise is part of the local analysis design. On-device speed and supported clip size depend on device resources.
 
-Before any public release, verify:
-- Supabase schema, migrations, Storage policies, and Row Level Security (RLS).
-- Server-only secrets and authenticated access to the analysis function.
-- A real, non-sensitive video upload, provider processing, and persisted report.
-- Isolation between two independent user accounts.
-- Android APK build, installation, startup, and update on a physical device.
-- Official law passage provenance, edition, rights/permission, and citation hashes.
+## Current verified capability boundary
 
-## Accuracy and legal-source policy
+- Android has a local MediaPipe Tasks Vision runtime with the pinned EfficientDet-Lite0 INT8 COCO detector.
+- The detector can report generic `person` and `sports ball` observations on local frames. It is not a football-specific player/ball tracker and is not a referee-decision model.
+- The phone intake stores up to 48 preview/evidence thumbnails. The Analysis Room separately performs a bounded adaptive coarse scan across the full playable duration using actual decoder presentation timestamps, currently capped at 450 frames, followed by generic local detection. This is not exhaustive frame-by-frame analysis; brief events may fall between sampled frames.
+- Candidate-window dense rescans, when triggered, use the same generic detector. Proximity is not proof of contact, a foul, handball, offside, or any other offence.
+- Local observation history, evidence hashes, a bilingual-context PDF observation report, and local report-record deletion are implemented in source. Physical-device verification remains a separate release gate.
+- iOS inference is not implemented.
 
-- Do not fabricate match events, frames, timestamps, offside lines, measurements, laws, quotations, or citations.
-- Separate visible observations, user-reported context, assumptions, missing evidence, and conclusions.
-- IFAB 2026/27 source metadata is intentionally inactive until exact passages, provenance, and permitted usage are verified.
-- Without verified and permitted passages, legal analysis must remain preliminary and must not claim official legal grounding.
-- AI output is advisory and is not an official decision by IFAB, FIFA, or a competition authority. Qualified human review is required.
+**No automated referee verdict is currently enabled.** The app must not claim that it has determined offside, foul/challenge, handball, penalty, goal validity, violent conduct, DOGSO, or ball out. The current mandatory state is `REFEREE_MODEL_NOT_VALIDATED` / `NO_AUTOMATED_REFEREE_VERDICT`.
 
-## Free-first and privacy policy
+## Accuracy, evidence and legal-source policy
 
-- No paid upgrade, billing activation, or payment method is required by this source mirror.
-- Free provider quotas and availability are finite and can change; unlimited free video/AI operation is not promised.
-- Gemini API free-tier data-use terms may permit provider product improvement. Do not upload confidential or sensitive match evidence unless its owner accepts the applicable terms.
-- Keep Gemini and Supabase service-role secrets server-side only. Never put them in the mobile app, source files, issues, or chat.
-- The Supabase URL and publishable client key are public configuration, not server secrets; database access still depends on correctly enforced RLS.
+- Never fabricate identities, shirt numbers, event labels, timestamps, measurements, confidence, legal passages, citations, or decisions.
+- Keep raw observations, model outputs, incident hypotheses, legal reasoning, and any external review distinct.
+- If evidence is incomplete, conflicting, occluded, out of distribution, or not supported by an independently validated incident model, abstain and explain why.
+- Offside must return `OFFSIDE_GEOMETRY_NOT_VERIFIABLE` unless ball-play time, camera/pitch calibration, relevant body-part visibility, second-last-opponent context, and uncertainty bounds all pass.
+- Use only official IFAB sources at https://www.theifab.com/. Resolve the edition applicable to the match date and competition context; never invent an edition or legal citation.
+- Do not claim FIFA/IFAB certification, official VAR authority, professional referee accuracy, or decision-grade performance without the applicable authorization and independent validation.
 
-## Development
+## Android identity and release safety
+
+- Preserve application ID `com.novaref.app`, the existing production signing identity, and user data during updates.
+- Never ask users to uninstall or clear app data to install an update.
+- A successful CI build or emulator upgrade is not proof of physical-device compatibility. Test installation/update, offline inference, process restart, rotation, memory, thermal behavior, and local report export on real supported Android devices.
+- Development APKs are not production updates.
+
+## Development stack
 
 - Expo / React Native mobile application.
-- Supabase Auth, Postgres, private evidence storage, and Edge Function.
-- Server-side Gemini integration with explicit consent and evidence limitations.
-- GitHub Actions for quality checks and Android builds.
+- Android native Kotlin module for local MediaCodec decoding and MediaPipe Tasks Vision inference.
+- Local app-private evidence and analysis stores with SHA-256 provenance.
+- GitHub Actions for quality checks, Android instrumentation, and signed production builds.
+- Supabase/Gemini legacy code must remain isolated from media/evidence analysis and fail-closed where applicable.
 
-See `docs/` for deployment, accuracy, security, privacy, and Android signing guidance.
+## Release gates
+
+A feature is not complete merely because it compiles or a synthetic model smoke test passes. Before enabling a referee-decision category, require:
+
+1. Rights-cleared specialist model weights and dataset provenance.
+2. A representative referee-annotated benchmark with match-level train/validation/test separation.
+3. Per-category precision, recall, false-positive/false-negative rates, calibration, confidence intervals, and abstention coverage.
+4. Verified event-time localization, tracking, camera calibration, and uncertainty where relevant.
+5. Physical Android device tests for offline operation, long clips, memory, thermal load, battery, cancellation, recovery, and data preservation.
+6. Independent review of each category and the exact IFAB source/version mapping.
+7. Explicit supported/unsupported incident matrix and fail-closed behavior.
+
+See `docs/` for the local-analysis roadmap, automated execution contract, model acceptance criteria, dataset audits, Android benchmark protocol, and signing guidance.
 
 ## License and third-party materials
 
-No license to redistribute IFAB documents or third-party protected material is granted by this repository. Confirm all applicable rights before storing or redistributing source passages.
+This repository does not grant rights to redistribute IFAB documents, third-party footage, datasets, model weights, or derived checkpoints. Verify code, weight, dataset, and media licenses independently before downloading, training, converting, bundling, or distributing any artifact.
