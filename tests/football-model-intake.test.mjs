@@ -84,3 +84,22 @@ test("PnLCalib is registered only as a large research-only camera-calibration ca
   assert.ok(candidate.blockers.some((item) => item.includes("phone recordings")));
   assert.ok(candidate.blockers.some((item) => item.includes("does not establish")));
 });
+
+
+test("box2boxcam ball-only model remains research-only with limited publisher metrics", () => {
+  const candidate = manifest.additionalCandidates.find((item) => item.id === "totorotibo84-box2boxcam-yolo26s-football-ball-detection");
+  assert.ok(candidate, "box2boxcam candidate must be tracked");
+  assert.deepEqual(candidate.declaredClasses, ["Ball"]);
+  assert.equal(candidate.approval, "NOT_APPROVED");
+  assert.equal(candidate.status, "RESEARCH_CANDIDATE_ONLY");
+  assert.equal(candidate.androidRuntime, null);
+  assert.equal(candidate.conversionStatus, "NOT_RUN");
+  assert.equal(candidate.publishedEvaluation.truePositives, 100);
+  assert.equal(candidate.publishedEvaluation.falsePositives, 103);
+  assert.equal(candidate.publishedEvaluation.recall, 0.457);
+  assert.equal(candidate.publishedEvaluation.precision, 0.493);
+  assert.equal(candidate.publishedEvaluation.smallBallDetected, 57);
+  assert.match(candidate.separateBlurredSplitReported.note, /not directly comparable/);
+  assert.ok(candidate.blockers.some((item) => item.includes("AGPL-3.0")));
+  assert.ok(candidate.blockers.some((item) => item.includes("third-party source videos")));
+});
