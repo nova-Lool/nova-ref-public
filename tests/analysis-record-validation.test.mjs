@@ -58,12 +58,27 @@ test('rejects requested/actual timestamp basis confusion and malformed detection
   assert.equal(validateAnalysisProvenance(detection).error, 'INVALID_GENERIC_DETECTION');
 });
 
+test('accepts more than the legacy 48-frame limit up to the 450-frame coarse-scan cap', () => {
+  const input = validInput();
+  input.frames = Array.from({ length: 49 }, (_, index) => {
+    const frame = validInput().frames[0];
+    const timestampSeconds = index + 0.5;
+    return {
+      ...frame,
+      imageFileName: 'frame-' + String(index + 1).padStart(2, '0') + '.png',
+      timestampSeconds,
+      result: { ...frame.result, timestampSeconds },
+    };
+  });
+  assert.deepEqual(validateAnalysisProvenance(input), { valid: true, error: null });
+});
+
 test('rejects empty and over-limit frame collections', () => {
   const empty = validInput();
   empty.frames = [];
   assert.equal(validateAnalysisProvenance(empty).error, 'INVALID_ANALYSIS_FRAME_COUNT');
   const tooMany = validInput();
-  tooMany.frames = Array.from({ length: 49 }, (_, index) => ({
+  tooMany.frames = Array.from({ length: 451 }, (_, index) => ({
     ...validInput().frames[0],
     imageFileName: 'frame-' + String(index + 1).padStart(2, '0') + '.png',
   }));
