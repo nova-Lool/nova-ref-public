@@ -58,12 +58,42 @@ test('rejects requested/actual timestamp basis confusion and malformed detection
   assert.equal(validateAnalysisProvenance(detection).error, 'INVALID_GENERIC_DETECTION');
 });
 
+test('accepts more than the legacy 48-frame limit up to the 450-frame coarse-scan cap', () => {
+  const input = validInput();
+  input.frames = Array.from({ length: 49 }, (_, index) => {
+    const frame = validInput().frames[0];
+    const timestampSeconds = index + 0.5;
+    return {
+      ...frame,
+      imageFileName: 'frame-' + String(index + 1).padStart(2, '0') + '.png',
+      timestampSeconds,
+      result: { ...frame.result, timestampSeconds },
+    };
+  });
+  assert.deepEqual(validateAnalysisProvenance(input), { valid: true, error: null });
+});
+
+test('accepts the exact 450-frame maximum used by the bounded coarse scan', () => {
+  const input = validInput();
+  input.frames = Array.from({ length: 450 }, (_, index) => {
+    const frame = validInput().frames[0];
+    const timestampSeconds = index + 0.5;
+    return {
+      ...frame,
+      imageFileName: 'frame-' + String(index + 1).padStart(4, '0') + '.png',
+      timestampSeconds,
+      result: { ...frame.result, timestampSeconds },
+    };
+  });
+  assert.deepEqual(validateAnalysisProvenance(input), { valid: true, error: null });
+});
+
 test('rejects empty and over-limit frame collections', () => {
   const empty = validInput();
   empty.frames = [];
   assert.equal(validateAnalysisProvenance(empty).error, 'INVALID_ANALYSIS_FRAME_COUNT');
   const tooMany = validInput();
-  tooMany.frames = Array.from({ length: 49 }, (_, index) => ({
+  tooMany.frames = Array.from({ length: 451 }, (_, index) => ({
     ...validInput().frames[0],
     imageFileName: 'frame-' + String(index + 1).padStart(2, '0') + '.png',
   }));
@@ -102,6 +132,34 @@ const storedRecord = () => ({
 test('accepts a structurally valid saved local observation record', async () => {
   const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
   assert.deepEqual(validateStoredAnalysisRecord(storedRecord(), 'analysis-123-abc.json'), { valid: true, error: null });
+});
+
+test('accepts the exact 450-frame maximum in persisted local history', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.frames = Array.from({ length: 450 }, (_, index) => ({
+    ...storedRecord().frames[0],
+    index: index + 1,
+    imageFileName: 'frame-' + String(index + 1).padStart(4, '0') + '.png',
+    timestampSeconds: index + 0.5,
+  }));
+  record.frameCount = 450;
+  record.detectionCount = 450;
+  assert.deepEqual(validateStoredAnalysisRecord(record, 'analysis-123-abc.json'), { valid: true, error: null });
+});
+
+test('rejects persisted local history above the 450-frame cap', async () => {
+  const { validateStoredAnalysisRecord } = await import('../src/evidence/analysisRecordValidation.mjs');
+  const record = storedRecord();
+  record.frames = Array.from({ length: 451 }, (_, index) => ({
+    ...storedRecord().frames[0],
+    index: index + 1,
+    imageFileName: 'frame-' + String(index + 1).padStart(4, '0') + '.png',
+    timestampSeconds: index + 0.5,
+  }));
+  record.frameCount = 451;
+  record.detectionCount = 451;
+  assert.equal(validateStoredAnalysisRecord(record, 'analysis-123-abc.json').error, 'INVALID_STORED_FRAME_COUNT');
 });
 
 test('rejects tampered saved record identity, verdict fields, frame hashes and counts', async () => {

@@ -24,7 +24,7 @@ Pull request: #24 (Draft; do not merge without owner approval).
 - The original video and sampled PNG frames are copied into app-private document storage.
 - A versioned manifest stores source metadata and SHA-256 hashes for the video and each saved frame.
 - Integrity verification recomputes the source and frame hashes before inference.
-- The evidence store supports listing and deletion. Persisted referee-analysis reports/history are not yet implemented.
+- The evidence store supports listing and deletion. Separate local generic-observation history, provenance records, PDF export, and report-record deletion are implemented; these are not referee-decision reports.
 
 ### Android local computer vision
 
@@ -39,13 +39,13 @@ Pull request: #24 (Draft; do not merge without owner approval).
 ### One-tap local pipeline
 
 - The Analysis Room offers one action that first verifies the source video and all persisted frame hashes.
-- Only after integrity passes does it invoke local object detection on each saved frame.
+- Only after integrity passes does the Analysis Room decode the private source video in bounded batches, using actual decoder presentation timestamps, then run local object detection on the resulting coarse sample.
 - The interface exposes actual per-frame detections and explicitly labels the output as generic perception.
 - Completed generic detection runs are persisted as versioned JSON records in app-private local storage, including source-video SHA-256, per-frame SHA-256, timestamp basis, model ID, inference duration, bounding boxes, and explicit limitations.
 - The Reports screen reads only this local history, supports local deletion of a report record, and exports a bilingual-context PDF observation report from the saved data. It does not query Supabase or fetch remote evidence.
 - The Truth Room now lists local evidence and local analysis records only; its case counts, filters, and links no longer depend on remote case metadata.
 - These are generic object-observation reports, not referee-decision reports; no verdict is generated.
-- The workflow analyzes a bounded temporal sample (up to 48 frames), not every source-video frame. It does not infer fouls, handball, penalties, goals, violent conduct, DOGSO, ball-out, or offside.
+- The intake preview/archive retains up to 48 requested-time evidence thumbnails. The separate Analysis Room coarse scan samples the complete playable duration with an adaptive interval and a maximum of 450 decoded frames; it is not exhaustive frame-by-frame analysis and may miss brief events. Dense rescans cover candidate windows only. It does not infer fouls, handball, penalties, goals, violent conduct, DOGSO, ball-out, or offside.
 
 ### Privacy boundary
 
@@ -55,7 +55,7 @@ Pull request: #24 (Draft; do not merge without owner approval).
 
 ## What is still required for genuine automatic refereeing analysis
 
-1. **Full local video decode:** implement bounded, adaptive frame extraction over the whole clip on-device, retaining exact source timestamps and variable-frame-rate handling. Add cancellation, resumability, storage checks, and thermal/memory safeguards.
+1. **Exhaustive/adaptive local video processing:** the current Analysis Room performs a bounded coarse scan over the full duration (up to 450 frames) with actual decoder timestamps. It still needs validated event-driven adaptive refinement, explicit coverage-gap accounting, and resource-aware streaming for exhaustive or higher-density processing. Do not describe the current coarse scan as every-frame analysis.
 2. **Football-specific perception:** evaluate separately licensed player, ball, pitch/field-line, and goalkeeper models. Confirm weight provenance, redistribution rights, model/runtime compatibility, and checksums before bundling.
 3. **Temporal tracking:** stable short-lived track IDs, ball trajectory, occlusion handling, camera-motion compensation, and calibrated uncertainty. Never infer a player's real identity from a generic detector.
 4. **Incident candidate models:** separately trained and independently evaluated temporal models for each incident class. A generic COCO detector cannot determine contact, intent, foul severity, handball, or goal validity.

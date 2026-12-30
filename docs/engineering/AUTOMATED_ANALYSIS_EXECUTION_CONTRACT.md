@@ -103,9 +103,9 @@ A phase is not complete merely because TypeScript, a unit test, or an Android bu
 ## Current known baseline (from source review)
 
 - Intake saves the source video and a bounded set of generated thumbnails locally and computes SHA-256.
-- The current intake sample is capped at 48 frames; it is not full-video frame decoding.
+- The intake preview/archive sample is capped at 48 requested-time thumbnails. Separately, the Analysis Room decodes an adaptive coarse sample across the full duration (up to 450 frames) using actual presentation timestamps; this is not exhaustive full-frame decoding.
 - Android MediaPipe model is generic COCO object detection for `person` and `sports ball`.
-- Current temporal associations are sparse-frame tracklets, not continuous player tracking.
+- Current temporal associations are sparse-sample tracklets, not continuous player tracking. The coarse scan is bounded to at most 450 frames; candidate-window rescans are generic detections only.
 - The current analysis record explicitly stores `NO_AUTOMATED_REFEREE_VERDICT`.
 - The current decision gate intentionally never permits a referee verdict.
 - The current IFAB resolver fails closed when match/competition transition metadata is missing.
