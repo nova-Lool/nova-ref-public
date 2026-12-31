@@ -20,29 +20,37 @@ export function auditTemporalCoverage(frames, options = {}) {
   if (frames.length === 0) {
     return Object.freeze({
       status: 'NO_TEMPORAL_COVERAGE', frameCount: 0, actualTimestampCount: 0,
-      maxObservedGapSeconds: null, gapsOverLimit: 0,
+      maxObservedGapSeconds: null, maxAllowedGapSeconds, gapsOverLimit: 0,
       firstTimestampSeconds: null, lastTimestampSeconds: null,
+      expectedDurationSeconds,
       startBoundaryGapSeconds: null, endBoundaryGapSeconds: expectedDurationSeconds,
-      boundaryCoverage: expectedDurationSeconds === null ? 'UNKNOWN' : 'NOT_COVERED',
+      boundaryToleranceSeconds, boundaryCoverage: expectedDurationSeconds === null ? 'UNKNOWN' : 'NOT_COVERED',
       verdictPermitted: false,
       limitations: Object.freeze(['No sampled frames are available.', 'No event absence can be inferred.']),
     });
   }
 
-  const ordered = frames.map((frame, index) => ({ ...frame, inputIndex: index }))
-    .sort((a, b) => a.timestampSeconds - b.timestampSeconds || a.inputIndex - b.inputIndex);
-  for (const frame of ordered) {
+  for (const frame of frames) {
     if (!Number.isFinite(frame.timestampSeconds) || frame.timestampSeconds < 0 ||
         !['actual', 'requested'].includes(frame.timestampBasis)) {
       throw new Error('INVALID_TEMPORAL_COVERAGE_FRAME');
     }
   }
+  const inputActual = frames.filter(frame => frame.timestampBasis === 'actual');
+  for (let i = 1; i < inputActual.length; i += 1) {
+    if (inputActual[i].timestampSeconds < inputActual[i - 1].timestampSeconds) {
+      throw new Error('NON_MONOTONIC_ACTUAL_TIMESTAMPS');
+    }
+    if (inputActual[i].timestampSeconds === inputActual[i - 1].timestampSeconds) {
+      throw new Error('DUPLICATE_ACTUAL_TIMESTAMPS');
+    }
+  }
+  const ordered = frames.map((frame, index) => ({ ...frame, inputIndex: index }))
+    .sort((a, b) => a.timestampSeconds - b.timestampSeconds || a.inputIndex - b.inputIndex);
   const actual = ordered.filter(frame => frame.timestampBasis === 'actual');
   const gaps = [];
   for (let i = 1; i < actual.length; i += 1) {
-    const gap = actual[i].timestampSeconds - actual[i - 1].timestampSeconds;
-    if (gap < 0) throw new Error('NON_MONOTONIC_ACTUAL_TIMESTAMPS');
-    gaps.push(gap);
+    gaps.push(actual[i].timestampSeconds - actual[i - 1].timestampSeconds);
   }
   const maxGap = gaps.length ? Math.max(...gaps) : null;
   const gapsOverLimit = gaps.filter(gap => gap > maxAllowedGapSeconds).length;
