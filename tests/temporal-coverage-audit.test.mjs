@@ -47,6 +47,10 @@ test('unknown source duration is explicitly marked unknown', () => {
   const result = auditTemporalCoverage([frame(0), frame(1)]);
   assert.equal(result.boundaryCoverage, 'UNKNOWN');
 });
+test('out-of-order and duplicate actual timestamps are rejected', () => {
+  assert.throws(() => auditTemporalCoverage([frame(0), frame(2), frame(1)]), /NON_MONOTONIC_ACTUAL_TIMESTAMPS/);
+  assert.throws(() => auditTemporalCoverage([frame(0), frame(1), frame(1)]), /DUPLICATE_ACTUAL_TIMESTAMPS/);
+});
 test('invalid timestamp, duration, and thresholds are rejected', () => {
   assert.throws(() => auditTemporalCoverage([frame(-1)]), /INVALID_TEMPORAL_COVERAGE_FRAME/);
   assert.throws(() => auditTemporalCoverage([frame(0)], { maxAllowedGapSeconds: 0 }), /INVALID_MAX_ALLOWED_GAP/);
