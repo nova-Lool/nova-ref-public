@@ -1,79 +1,79 @@
-# NOVA REF — Revenue Foundation (Egypt-first)
+# NOVA REF — تأسيس مصدر الدخل (مصر أولاً)
 
-Status: PROPOSAL / IMPLEMENTATION GATES NOT YET PASSED
-Branch: feature/nova-ref-revenue-foundation
+الحالة: وثيقة تأسيس وخطة تنفيذ؛ لم يتم تفعيل أي تحصيل مالي حتى الآن.
+الفرع: feature/nova-ref-revenue-foundation
 
-## Product and revenue principle
+## مبدأ الإيرادات
 
-NOVA REF should earn revenue by providing recurring, honestly described value. Payment must never influence analysis outcomes, confidence, evidence sufficiency, or the abstention gate. Do not sell a "correct referee decision", VAR accuracy, official certification, or guaranteed verdict.
+يحقق NOVA REF دخلًا مقابل قيمة متكررة وحقيقية وواضحة. لا يجوز أن يؤثر الدفع على نتيجة التحليل أو مستوى الثقة أو كفاية الأدلة أو قرار الامتناع عن الحسم. ممنوع بيع «قرار تحكيمي صحيح مضمون» أو ادعاء دقة VAR أو اعتماد رسمي أو نتيجة مؤكدة.
 
-All video, frames, crops, tracks, and derived evidence remain on the Android device. Monetization must not introduce media upload, remote inference, advertising SDK access to media, or telemetry containing media or derived evidence.
+تظل الفيديوهات والإطارات والقصاصات والمسارات وكل الأدلة المشتقة على هاتف Android. لا يجوز أن تؤدي إضافة الدفع إلى رفع الوسائط أو الاستدلال السحابي أو وصول الإعلانات إلى الوسائط أو إرسال بيانات الأدلة إلى التحليلات.
 
-## Recommended model
+## نموذج الدخل المقترح
 
-Use a freemium-to-subscription model, with optional institutional/team licensing later.
+نبدأ بنموذج مجاني + اشتراك اختياري، ثم ترخيص للأكاديميات والأندية بعد جاهزية المنتج.
 
-### Free
-- Install and use core app navigation and local video preview.
-- A modest, clearly disclosed allowance for local case processing, only after device resource limits and supported workflows are measured.
-- View the evidence/limitations status and any supported local observations.
-- No misleading locked "verdict" badge or paywall on an insufficient-evidence result.
-- No forced ads during video selection, analysis, or evidence review.
+### الخطة المجانية
+- استخدام الوظائف الأساسية ومعاينة الفيديو محليًا.
+- حد استخدام معلن بوضوح، ولا يوضع إلا بعد قياس قدرة الأجهزة والوظائف المدعومة فعليًا.
+- عرض الأدلة والقيود والملاحظات المحلية المدعومة.
+- لا يتم حجب نتيجة «أدلة غير كافية» خلف جدار دفع.
+- لا إعلانات إجبارية أثناء اختيار الفيديو أو تحليله أو مراجعة الأدلة.
 
-### NOVA REF Plus (subscription; candidate, not yet for sale)
-Charge only for recurring product value that is actually implemented and tested:
-- Larger local case/history allowance and case organization.
-- Advanced report presentation/export and reusable case folders.
-- Saved comparison notes and personal analysis archive.
-- Optional convenience features that do not alter the engine's result.
+### NOVA REF Plus — اشتراك مقترح غير متاح للبيع حاليًا
+لا نطلب اشتراكًا إلا مقابل مزايا متكررة تم تنفيذها واختبارها فعلًا:
+- مساحة أكبر لتنظيم سجل الحالات المحلي.
+- تقارير أكثر تقدمًا وتصديرها ومجلدات الحالات.
+- أرشيف شخصي وملاحظات مقارنة محفوظة.
+- مزايا راحة وتنظيم لا تغير نتيجة المحرك.
 
-Do not list automatic offside/foul/penalty decisions as a paid benefit until each incident-specific model has licensed provenance, independent referee-reviewed held-out validation, calibrated uncertainty, and physical Android validation.
+لا نعلن أن الاشتراك يقدم قرارات تلقائية للتسلل أو الأخطاء أو ضربات الجزاء قبل وجود نموذج متخصص مرخص، وتقييم مستقل بمراجعة حكام على بيانات اختبار منفصلة، ومعايرة للثقة، واختبارات على أجهزة Android حقيقية.
 
-### Academy / Club (later B2B)
-Offer multi-seat administration, shared training case libraries, exportable educational review packs, and institution support only after permissions, privacy controls, and role management are implemented. Do not describe it as an official referee-assistance or VAR replacement system.
+### Academy / Club — مرحلة مؤسسية لاحقة
+يمكن تقديم إدارة عدة مستخدمين ومكتبات حالات تدريبية مشتركة وحزم مراجعة تعليمية ودعم للمؤسسات، بعد تنفيذ الصلاحيات والخصوصية وإدارة الأدوار. لا نسوق المنتج باعتباره بديلًا لـ VAR أو نظامًا رسميًا لمساعدة الحكام.
 
-## Pricing experiment (not a commitment)
+## اختبار الأسعار — فرضيات وليست أسعارًا معتمدة
 
-Test willingness to pay with a small cohort before setting permanent prices. Initial Egypt interview/landing-page hypotheses only:
-- Plus monthly: EGP 99–149.
-- Plus annual: EGP 999–1,499.
-- Academy/Club: quote after validating seats, support cost, and actual institutional workflows.
+نختبر استعداد مجموعة صغيرة للدفع قبل تثبيت الأسعار:
+- Plus شهريًا: 99 إلى 149 جنيهًا مصريًا.
+- Plus سنويًا: 999 إلى 1,499 جنيهًا مصريًا.
+- Academy / Club: عرض سعر بعد تحديد عدد المقاعد والتكلفة والدعم المطلوب.
 
-These are research hypotheses, not published prices, forecasts, or guarantees of income. Do not hard-code them into the app until user research, tax/merchant setup, and Play Console product configuration are complete.
+هذه أرقام اختبار سوق فقط، وليست أسعارًا منشورة أو توقعات دخل أو ضمانًا للربح. لا تُثبت داخل التطبيق قبل اختبار المستخدمين واستكمال ملف التاجر والضرائب وإعداد المنتجات في Play Console.
 
-## Payments and policy
+## الدفع والالتزام بالسياسات
 
-For an app distributed through Google Play, digital subscriptions and feature unlocks generally must use Google Play Billing unless a documented policy exception applies. Egypt is listed by Google Play as supporting merchant registration with EGP default currency. Confirm the developer's actual payments profile, tax details, payout bank, country eligibility, and Play Console account status before enabling live sales.
+إذا وُزّع التطبيق عبر Google Play، فاشتراكات الخدمات الرقمية وفتح مزايا التطبيق يجب عمومًا أن تتم عبر Google Play Billing ما لم ينطبق استثناء موثق. مصر مدرجة ضمن البلدان التي تدعم تسجيل التاجر لدى Google Play وبعملة افتراضية EGP. يجب التأكد من ملف المدفوعات الفعلي وبيانات الضرائب والحساب البنكي وحالة حساب Play Console قبل تشغيل البيع.
 
-Paymob offers recurring subscription capabilities in Egypt, but it is not the default checkout inside a Play-distributed Android app for digital app functionality. Consider Paymob only for a separate eligible web/B2B transaction after policy and legal review; never add an in-app link or prompt that improperly steers Play users to an alternative payment method.
+Paymob يوفر إمكانات للمدفوعات المتكررة في مصر، لكنه ليس وسيلة الدفع الافتراضية داخل تطبيق Google Play لبيع مزايا رقمية. يمكن دراسة Paymob لمعاملة ويب أو عقد مؤسسي مستقل مؤهل بعد مراجعة السياسات والقانون؛ ولا نضيف رابطًا أو توجيهًا داخل التطبيق يخالف سياسة Google Play.
 
-Never collect or store card details directly. Verify purchases using the platform's signed purchase flow and server-side verification where required; handle cancellation, refund, grace period, pending purchase, restore, and entitlement expiry. Never unlock features from a client-only success flag.
+لا نجمع بيانات البطاقات ولا نخزنها. يجب التحقق من الشراء بالطريقة الرسمية الموقعة، والتحقق الآمن من الاستحقاق عند الحاجة، ومعالجة الشراء المعلق والإلغاء والاسترداد وانتهاء الاشتراك والاستعادة والعمل دون اتصال. لا يتم فتح المزايا اعتمادًا على علامة نجاح محلية من التطبيق وحدها.
 
-## Trust, privacy, and ad policy
+## الثقة والخصوصية والإعلانات
 
-- No ads in the analysis/evidence workflow.
-- If ads are ever tested, keep them outside video selection, processing, and reports; use privacy-safe placements and consent controls.
-- No ad or analytics SDK may access video, frames, filenames, thumbnails, location, or derived evidence.
-- No pay-to-win decision outcomes: subscription tier cannot change model outputs, evidence thresholds, confidence, or abstention.
-- Clear price, billing period, auto-renewal, cancellation, and refund information before purchase.
-- Provide restore purchases and a clear subscription management path.
-- Keep core privacy promise intact: all media analysis stays on-device.
+- لا إعلانات في مسار التحليل أو الأدلة.
+- إذا اختبرنا الإعلانات مستقبلًا، تكون خارج اختيار الفيديو والمعالجة والتقارير، مع ضوابط خصوصية وموافقة مناسبة.
+- لا يصل أي SDK للإعلانات أو التحليلات إلى الفيديو أو الإطارات أو أسماء الملفات أو الصور المصغرة أو الموقع أو الأدلة المشتقة.
+- لا توجد أفضلية تحكيمية مدفوعة: الخطة لا تغير مخرجات النموذج أو شروط الأدلة أو الثقة أو الامتناع عن الحسم.
+- إظهار السعر وفترة الفوترة والتجديد التلقائي والإلغاء والاسترداد بوضوح قبل الشراء.
+- توفير استعادة المشتريات وطريق واضح لإدارة الاشتراك.
+- الحفاظ على الوعد الأساسي: تحليل الوسائط محلي على الهاتف فقط.
 
-## Release gates before any live charge
+## شروط الإطلاق قبل تحصيل أي مبلغ حقيقي
 
-1. Confirm Play Console merchant/payments profile and payout readiness for Egypt.
-2. Define subscription products and localized price tiers in Play Console; no secrets in source code.
-3. Integrate official Google Play Billing library through a maintained React Native/Expo-compatible native module and verify compatibility with the current Expo SDK and release build.
-4. Add secure entitlement verification and lifecycle handling; test pending, cancelled, refunded, expired, restored, and offline states.
-5. Add privacy/security tests proving no media or derived evidence is sent to billing, analytics, ads, or backend services.
-6. Add UI tests for Arabic RTL and English LTR purchase disclosures and accessible cancellation/restore.
-7. Run signed Android production build and physical-device purchase tests using license testers before rollout.
-8. Publish truthful feature descriptions; enable paid entitlements only for shipped functionality.
+1. التحقق من جاهزية ملف التاجر والمدفوعات في Play Console لمصر.
+2. إعداد منتجات الاشتراك وأسعارها المحلية في Play Console؛ دون وضع مفاتيح سرية في الكود.
+3. دمج Google Play Billing عبر مكتبة أصلية موثوقة ومتوافقة مع React Native / Expo SDK الحالي وبناء الإصدار النهائي.
+4. إضافة تحقق آمن من الاستحقاق واختبار حالات الشراء المعلق والإلغاء والاسترداد والانتهاء والاستعادة والعمل دون اتصال.
+5. اختبارات خصوصية تثبت عدم إرسال الفيديو أو الأدلة إلى الدفع أو التحليلات أو الإعلانات أو الخادم.
+6. اختبارات واجهة عربية RTL وإنجليزية LTR لعرض شروط الشراء والإلغاء والاستعادة.
+7. بناء إصدار Android موقّع واختبار الشراء على جهاز حقيقي باستخدام حسابات License Testers قبل الإطلاق.
+8. وصف المزايا بصدق، وعدم فتح أي ميزة مدفوعة إلا بعد شحنها فعليًا.
 
-## First implementation milestone
+## أول مرحلة تنفيذية
 
-Build the non-payment foundation first: a single entitlement contract with free, plus, and academy tiers, safe default of free, feature flags, and a transparent plan screen. Keep purchase initiation disabled until product IDs, merchant setup, billing integration, and all release gates are verified. Do not add fake purchase buttons or simulate successful payments.
+نبني أساس الاستحقاقات دون دفع: تعريف موحد للخطط free وplus وacademy، والافتراضي دائمًا free، مع Feature Flags وشاشة خطط واضحة. يظل بدء الشراء معطلًا حتى تجهيز معرّفات المنتجات وملف التاجر ودمج الدفع واجتياز جميع شروط الإطلاق. ممنوع أزرار شراء وهمية أو محاكاة دفع ناجح.
 
-## Success metrics
+## مؤشرات النجاح
 
-Track only privacy-safe aggregate commercial metrics: plan-screen views, checkout starts, verified purchase counts, renewals, cancellations, refunds, and revenue totals. Never collect case content, video metadata, media, evidence, or incident-level details for monetization analytics.
+نقيس مؤشرات تجارية إجمالية تحترم الخصوصية: مشاهدة شاشة الخطط، بدء الدفع، عدد المشتريات المتحقق منها، التجديدات، الإلغاءات، الاستردادات، وإجمالي الإيرادات. لا نجمع محتوى الحالات أو بيانات الفيديو أو الأدلة أو تفاصيل الوقائع لأغراض الربح.
