@@ -55,3 +55,15 @@ export function planDenseCandidateWindows(candidates, options = {}) {
     status: 'PLANNED_FOR_LOCAL_DENSE_DECODE',
   }));
 }
+
+/** Return candidate IDs excluded when the planner reaches its window budget. */
+export function findUnplannedDenseCandidateIds(candidates, plans) {
+  if (!Array.isArray(candidates) || !Array.isArray(plans)) {
+    throw new TypeError('DENSE_COVERAGE_INPUTS_MUST_BE_ARRAYS');
+  }
+  const plannedIds = new Set(plans.flatMap(plan =>
+    Array.isArray(plan?.candidateIds) ? plan.candidateIds.map(String) : []));
+  return candidates
+    .filter(candidate => candidate && !plannedIds.has(String(candidate.candidateId ?? 'candidate')))
+    .map(candidate => String(candidate.candidateId ?? 'candidate'));
+}
