@@ -6,7 +6,7 @@ import {
   probeLocalVideo,
   type LocalFrameDetectionResult,
 } from './localObjectDetection';
-import { planDenseCandidateWindows } from './denseCandidateWindowPlanner.mjs';
+import { findUnplannedDenseCandidateIds, planDenseCandidateWindows } from './denseCandidateWindowPlanner.mjs';
 
 export type SparseCandidateAnchor = {
   candidateId: string;
@@ -31,6 +31,7 @@ export type DenseCandidateScanResult = {
   windows: DenseCandidateWindowResult[];
   totalDecodedFrames: number;
   totalInferenceMs: number;
+  unscannedCandidateIds: string[];
   scope: 'LOCAL_GENERIC_COCO_DENSE_RESCAN_ONLY';
   verdictPermitted: false;
   decision: 'NO_AUTOMATED_REFEREE_VERDICT';
@@ -59,6 +60,7 @@ export async function scanDenseLocalCandidateWindows(
     ...options,
     durationMs: probe.durationMs,
   });
+  const unscannedCandidateIds = findUnplannedDenseCandidateIds(candidates, plans);
   const windows: DenseCandidateWindowResult[] = [];
   let totalDecodedFrames = 0;
   let totalInferenceMs = 0;
@@ -106,7 +108,8 @@ export async function scanDenseLocalCandidateWindows(
     }
   }
 
-  const partial = windows.some(window => window.status !== 'DENSE_LOCAL_SCAN_COMPLETED');
+  const partial = unscannedCandidateIds.length > 0 ||
+    windows.some(window => window.status !== 'DENSE_LOCAL_SCAN_COMPLETED');
   return {
     status: partial ? 'LOCAL_DENSE_CANDIDATE_SCAN_PARTIAL' : 'LOCAL_DENSE_CANDIDATE_SCAN_COMPLETED',
     sourceVideoSha256: source.sha256,
@@ -114,11 +117,13 @@ export async function scanDenseLocalCandidateWindows(
     windows,
     totalDecodedFrames,
     totalInferenceMs,
+    unscannedCandidateIds,
     scope: 'LOCAL_GENERIC_COCO_DENSE_RESCAN_ONLY',
     verdictPermitted: false,
     decision: 'NO_AUTOMATED_REFEREE_VERDICT',
     limitations: [
       'Only candidate windows are rescanned; this is not a full-video dense scan.',
+      ...(unscannedCandidateIds.length ? ['One or more candidate windows were excluded by the configured scan budget; their IDs are listed as unscanned.'] : []),
       'The existing detector remains generic COCO person/ball detection, not a football specialist model.',
       'Dense generic detections do not prove contact, touch, body pose, offside geometry, or any legal offence.',
       'All video decoding, frame files, and inference remain on the Android device in app-private storage.',
