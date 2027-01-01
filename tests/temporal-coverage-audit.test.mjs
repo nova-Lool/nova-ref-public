@@ -28,7 +28,7 @@ test('requested timestamps cannot prove actual coverage', () => {
 });
 test('clip start and end boundary gaps are audited against verified duration', () => {
   const result = auditTemporalCoverage([frame(0.2), frame(2), frame(8.7)], {
-    expectedDurationSeconds: 10, boundaryToleranceSeconds: 1,
+    expectedDurationSeconds: 10, boundaryToleranceSeconds: 1, maxAllowedGapSeconds: 10,
   });
   assert.equal(result.status, 'TEMPORAL_BOUNDARY_INCOMPLETE');
   assert.equal(result.startBoundaryGapSeconds, 0.2);
@@ -38,7 +38,7 @@ test('clip start and end boundary gaps are audited against verified duration', (
 });
 test('clip boundaries within tolerance are still only sampled coverage', () => {
   const result = auditTemporalCoverage([frame(0.1), frame(2), frame(9.5)], {
-    expectedDurationSeconds: 10, boundaryToleranceSeconds: 1,
+    expectedDurationSeconds: 10, boundaryToleranceSeconds: 1, maxAllowedGapSeconds: 10,
   });
   assert.equal(result.status, 'SAMPLED_TEMPORAL_COVERAGE_ONLY');
   assert.equal(result.boundaryCoverage, 'WITHIN_TOLERANCE');
