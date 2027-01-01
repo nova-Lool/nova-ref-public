@@ -4,129 +4,66 @@
   "title": "NOVA REF Local Referee Evaluation Manifest",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schemaVersion",
-    "dataset",
-    "cases"
-  ],
+  "required": ["schemaVersion", "dataset", "cases"],
   "properties": {
-    "schemaVersion": {
-      "const": 1
-    },
+    "schemaVersion": { "const": 1 },
     "dataset": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "datasetId",
-        "rightsStatus",
-        "splitPolicy",
-        "containsUserMedia"
-      ],
+      "required": ["datasetId", "rightsStatus", "splitPolicy", "containsUserMedia"],
       "properties": {
-        "datasetId": {
-          "type": "string",
-          "minLength": 1
-        },
-        "rightsStatus": {
-          "enum": [
-            "VERIFIED_PRODUCT_USE",
-            "RESEARCH_ONLY",
-            "UNKNOWN",
-            "SYNTHETIC_ONLY"
-          ]
-        },
-        "rightsEvidence": {
-          "type": "string"
-        },
-        "splitPolicy": {
-          "const": "MATCH_DISJOINT"
-        },
-        "containsUserMedia": {
-          "const": false
-        },
-        "notes": {
-          "type": "string"
+        "datasetId": { "type": "string", "minLength": 1 },
+        "rightsStatus": { "enum": ["VERIFIED_PRODUCT_USE", "SYNTHETIC_ONLY"] },
+        "rightsEvidence": { "type": "string", "minLength": 8 },
+        "splitPolicy": { "const": "MATCH_DISJOINT" },
+        "containsUserMedia": { "const": false },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "rightsStatus": { "const": "VERIFIED_PRODUCT_USE" } }, "required": ["rightsStatus"] },
+          "then": { "required": ["rightsEvidence"] }
         }
-      }
+      ]
     },
     "cases": {
       "type": "array",
+      "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "caseId",
-          "incidentType",
-          "split",
-          "mediaKind",
-          "annotationStatus",
+          "caseId", "incidentType", "split", "matchGroupId", "mediaKind",
+          "annotationStatus", "independentAnnotatorIds", "adjudicationStatus",
           "expectedSystemDisposition"
         ],
         "properties": {
-          "caseId": {
-            "type": "string",
-            "pattern": "^[a-zA-Z0-9._-]+$"
-          },
+          "caseId": { "type": "string", "pattern": "^[a-zA-Z0-9._-]+$" },
           "incidentType": {
-            "enum": [
-              "OFFSIDE",
-              "FOUL",
-              "HANDBALL",
-              "PENALTY",
-              "GOAL_VALIDITY",
-              "VIOLENT_CONDUCT",
-              "DOGSO",
-              "BALL_OUT",
-              "OTHER"
-            ]
+            "enum": ["OFFSIDE", "FOUL", "HANDBALL", "PENALTY", "GOAL_VALIDITY", "VIOLENT_CONDUCT", "DOGSO", "BALL_OUT", "OTHER"]
           },
-          "split": {
-            "enum": [
-              "TRAIN",
-              "VALIDATION",
-              "TEST"
-            ]
+          "split": { "enum": ["TRAIN", "VALIDATION", "TEST"] },
+          "matchGroupId": { "type": "string", "minLength": 1 },
+          "mediaKind": { "enum": ["SYNTHETIC", "RIGHTS_CLEARED_LOCAL"] },
+          "annotationStatus": { "const": "ADJUDICATED" },
+          "independentAnnotatorIds": {
+            "type": "array", "minItems": 2, "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
           },
-          "matchGroupId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "mediaKind": {
-            "enum": [
-              "SYNTHETIC",
-              "RIGHTS_CLEARED_LOCAL"
-            ]
-          },
-          "annotationStatus": {
-            "enum": [
-              "UNREVIEWED",
-              "SINGLE_ANNOTATOR",
-              "ADJUDICATED"
-            ]
-          },
-          "expectedSystemDisposition": {
-            "enum": [
-              "ABSTAIN",
-              "OBSERVATION_ONLY",
-              "REVIEW_READY"
-            ]
-          },
-          "expectedReasonCode": {
-            "type": "string"
-          },
-          "labelSetVersion": {
-            "type": "string"
-          },
-          "annotationProtocolVersion": {
-            "type": "string"
-          },
-          "rightsEvidence": {
-            "type": "string"
-          },
-          "notes": {
-            "type": "string"
+          "adjudicationStatus": { "enum": ["AGREED", "ADJUDICATED"] },
+          "expectedSystemDisposition": { "enum": ["ABSTAIN", "OBSERVATION_ONLY", "REVIEW_READY"] },
+          "expectedReasonCode": { "type": "string" },
+          "labelSetVersion": { "type": "string", "minLength": 1 },
+          "annotationProtocolVersion": { "type": "string", "minLength": 1 },
+          "rightsEvidence": { "type": "string", "minLength": 8 },
+          "notes": { "type": "string" }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "mediaKind": { "const": "RIGHTS_CLEARED_LOCAL" } }, "required": ["mediaKind"] },
+            "then": { "required": ["rightsEvidence"] }
           }
-        }
+        ]
       }
     }
   }
