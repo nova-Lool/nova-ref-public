@@ -78,3 +78,49 @@ No model weights or datasets were downloaded or bundled in this work. No user vi
 ## SoccerTrack v2 access status update — 2026-12-29
 
 The account holder confirms the Hugging Face page now states that access has been granted and displays the v1.2 dataset content. The prior account-access gate is therefore cleared for the user's account. This does not mean files have been downloaded, checksummed, or admitted to the product. Continue with immutable revision pinning and metadata-first file-manifest review; select only the smallest useful MOT subset if rights and checksums are verified. No full 145 GB download, no app bundling, no user media, and no referee-verdict use. SoccerTrack remains a conditional component benchmark only.
+
+## Fut Traffic / RF-DETR Android candidate review — 2027-01-02
+
+**Decision: RESEARCH REFERENCE ONLY — NOT ADMITTED FOR NOVA REF INFERENCE.**
+
+### What was verified
+
+- Fut Traffic is an Apache-2.0 project using RF-DETR for player detection, C-BIoU tracking, pitch-space track stitching, and a separate ball-candidate pipeline. Its stated workflow targets one fixed panoramic camera and its own local desktop/web application, not NOVA REF's Android runtime.
+- Fut Traffic's README says event detection is still future work. It therefore does not provide an incident/referee decision model.
+- Fut Traffic reports a single-match stock-detector tracking result of HOTA 0.3836, DetA 0.6573, AssA 0.2242, IDF1 0.4022. Its own benchmark notes describe one camera/one ground and identify weak identity association and missed occluded/far players. These figures are a research lead, not a transferable NOVA REF benchmark.
+- Its ball benchmark uses six TeamTrack clips and reports that the picker selects the correct ball in 0.5850 of evaluated frames at 640 px. The report explicitly distinguishes candidate recall from correct final selection. This is not sufficient to use its ball pipeline for a decision.
+- Fut Traffic's third-party notice identifies TeamTrack as MIT and explains that a trained ball detector is a derivative requiring the notice. It also explicitly refuses distribution of a separate checkpoint trained on DFL competition data. Do not take or redistribute weights without checking the exact artifact and training provenance.
+- RF-DETR Nano/Small/Medium/Large detection packages and the main project are Apache-2.0; optional Atto/Femto/Pico/XL/2XL models have a different PML 1.0 license and are excluded from this candidate path.
+- RF-DETR now documents a direct LiteRT export path as well as ONNX, TFLite and ExecuTorch. However, the separate ONNX-to-TFLite path is documented as experimental with known conversion and parity risks. The existence of an exporter does not prove the model is Android-compatible or numerically equivalent.
+
+### NOVA REF candidate decision
+
+| Component | Decision | Reason |
+|---|---|---|
+| RF-DETR Nano/Small/Medium/Large architecture and Apache-2.0 code/weights | Candidate for isolated export experiment only | License signal is favorable for those variants; a football-trained checkpoint, exact artifact hash, data provenance, and Android parity are still missing. |
+| Fut Traffic player detector/tracker | Reference implementation only | Panoramic-only, single-ground evidence; no Android package; reported association score is weak; no referee event model. |
+| Fut Traffic ball detector | Do not integrate | No approved exact distributable checkpoint was verified; the project notice distinguishes a refused DFL-trained checkpoint from other research artifacts. |
+| Fut Traffic event logic | Not available | The upstream project explicitly leaves event detection as future work. |
+| RF-DETR TFLite export | Do not use as first path | Upstream marks the ONNX→TF→TFLite route experimental and warns of output-layout, API, and numerical parity risks. |
+| RF-DETR direct LiteRT export | Preferred experiment to investigate, not approved | Requires a suitable football checkpoint, pinned toolchain, CPU-only Android smoke, tensor decoder parity, device profiling and held-out validation. |
+
+### Next implementation gate
+
+1. Keep PR #89's temporal cue feature strictly as generic observation triage; do not interpret it as contact or an offence.
+2. Build a disposable, isolated model-conversion experiment using only official Apache-2.0 RF-DETR variants and a legally cleared, non-user dataset. Do not run untrusted pickle checkpoints in CI or on a workstation with credentials.
+3. First test an official unmodified small RF-DETR checkpoint through direct LiteRT export to answer only runtime/packaging questions. It is not a football-specialist model and must not replace the current generic detector in production.
+4. Compare native PyTorch and LiteRT outputs on a fixed synthetic/software test corpus; record tensor shapes, post-processing, max/mean absolute error, top-k class agreement, and exact hashes.
+5. Run the resulting artifact only in an isolated Android test module. Measure model size, CPU latency p50/p95, peak RSS, thermal behavior, battery, and crash rate on an emulator and a physical handset before considering integration.
+6. Separately obtain a rights-cleared football-specific player/ball training and held-out evaluation set. Preserve match-disjoint splits and annotate visible players, ball boxes, and ball-contact instants independently; generic action labels are not referee decisions.
+7. Do not enable offside/foul/handball/penalty/goal verdicts until each specialist has independently adjudicated labels, calibrated uncertainty, and physical-device validation. The decision evidence gate remains closed.
+
+### Sources
+
+- Fut Traffic repository and method/limitations: https://github.com/danrublop/futtraffic
+- Fut Traffic measured benchmark report: https://github.com/danrublop/futtraffic/blob/main/docs/benchmarks.md
+- Fut Traffic third-party notices and TeamTrack/model provenance: https://github.com/danrublop/futtraffic/blob/main/docs/THIRD_PARTY_NOTICES.md
+- RF-DETR repository and model-size licensing: https://github.com/roboflow/rf-detr
+- RF-DETR export overview (ONNX, TFLite, LiteRT, ExecuTorch): https://rfdetr.roboflow.com/latest/learn/export/
+- RF-DETR TFLite experimental warning: https://github.com/roboflow/rf-detr/blob/develop/docs/exports/tflite.md
+
+**Privacy:** no NOVA REF user video, frame, crop, embedding or evidence was sent to any external service. No dataset or model artifact was downloaded or added to the APK. No production inference path or verdict behavior was changed.
