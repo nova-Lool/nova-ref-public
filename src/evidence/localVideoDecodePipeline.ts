@@ -6,6 +6,11 @@ import {
   type LocalAnalysisJob,
 } from './localAnalysisJobStore';
 import { decodeLocalVideoFrames, deleteLocalDecodedFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
+import {
+  appendLocalAnalysisCheckpointChunk,
+  createChunkedLocalAnalysisJob,
+  verifyLocalAnalysisCheckpointChain,
+} from './localAnalysisChunkStore';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -189,4 +194,111 @@ export async function pauseLocalVideoAnalysis(evidenceId: string): Promise<void>
       failureCode: null,
     });
   }
+}
+
+
+export type LocalVideoDecodeChunkProgress = {
+  jobId: string;
+  nextSequence: number;
+  completedFrames: number;
+  decodedThisBatch: number;
+  endOfStream: boolean;
+  elapsedMs: number;
+  rotationDegrees: number;
+  frames: LocalDecodedVideoFrame[];
+};
+
+const verifiedChunkChains = new Set<string>();
+
+/**
+ * Decode and persist one small append-only checkpoint chunk.
+ * This API is deliberately separate from the legacy cumulative 500-frame
+ * pipeline until incremental inference and UI paging are integrated.
+ */
+export async function decodeNextChunkedLocalEvidenceBatch(
+  evidenceId: string,
+  options: { intervalMs?: number; maxFrames?: number } = {},
+): Promise<LocalVideoDecodeChunkProgress> {
+  const maxFrames = options.maxFrames ?? 32;
+  if (!Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 32) {
+    throw new Error('INVALID_CHECKPOINT_CHUNK_SIZE');
+  }
+  if (options.intervalMs !== undefined &&
+      (!Number.isInteger(options.intervalMs) || options.intervalMs < 100 || options.intervalMs > 60_000)) {
+    throw new Error('INVALID_FRAME_INTERVAL');
+  }
+
+  const source = await getLocalEvidenceSource(evidenceId);
+  const probe = await probeLocalVideo(source.uri);
+  const jobId = `job-${evidenceId}`;
+  const manifest = await createChunkedLocalAnalysisJob({
+    jobId,
+    sourceVideoSha256: source.sha256,
+  });
+
+  // Verify the append-only digest chain once after process start; each subsequent
+  // append is serialized and linked to the last committed digest.
+  if (!verifiedChunkChains.has(jobId)) {
+    if (!(await verifyLocalAnalysisCheckpointChain(jobId))) {
+      throw new Error('LOCAL_CHECKPOINT_CHAIN_NOT_VERIFIED');
+    }
+    verifiedChunkChains.add(jobId);
+  }
+
+  const intervalMs = options.intervalMs ?? Math.max(500, Math.ceil(probe.durationMs / 450));
+  const batch = await decodeLocalVideoFrames(
+    source.uri,
+    jobId,
+    manifest.lastTimestampMs < 0 ? 0 : Math.floor(manifest.lastTimestampMs),
+    intervalMs,
+    maxFrames,
+    manifest.nextSequence,
+  );
+
+  if (batch.frames.length === 0 && !batch.endOfStream) {
+    throw new Error('LOCAL_VIDEO_DECODE_NO_PROGRESS');
+  }
+
+  let completedFrames = manifest.completedFrames;
+  let nextSequence = manifest.nextSequence;
+  if (batch.frames.length > 0) {
+    const nextManifest = await appendLocalAnalysisCheckpointChunk({
+      jobId,
+      sourceVideoSha256: source.sha256,
+      checkpoints: batch.frames.map((frame) => ({
+        sequence: frame.sequence,
+        timestampMs: frame.timestampMs,
+        requestedTimestampMs: frame.requestedTimestampMs,
+        frameFileName: frame.frameFileName,
+        frameSha256: frame.sha256,
+      })),
+    });
+    completedFrames = nextManifest.completedFrames;
+    nextSequence = nextManifest.nextSequence;
+  }
+
+  const resolved = batch.frames.length > 0
+    ? await resolveLocalDecodedFrames(
+        jobId,
+        batch.frames.map((frame) => frame.frameFileName),
+        batch.frames.map((frame) => frame.sha256),
+      )
+    : [];
+
+  return {
+    jobId,
+    nextSequence,
+    completedFrames,
+    decodedThisBatch: batch.decodedFrameCount,
+    endOfStream: batch.endOfStream,
+    elapsedMs: batch.elapsedMs,
+    rotationDegrees: batch.rotationDegrees,
+    frames: batch.frames.map((frame, index) => ({
+      ...frame,
+      uri: resolved[index].uri,
+      sha256: resolved[index].sha256,
+      width: resolved[index].width,
+      height: resolved[index].height,
+    })),
+  };
 }
