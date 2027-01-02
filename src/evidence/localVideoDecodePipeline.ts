@@ -13,7 +13,7 @@ import {
   verifyLocalAnalysisCheckpointChain,
   readLocalAnalysisCheckpointChunk,
 } from './localAnalysisChunkStore';
-import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, deleteLocalAnalysisResultJob, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
+import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, deleteLocalAnalysisResultJob, verifyLocalAnalysisResultChain, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -352,6 +352,8 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
     jobId,
     sourceVideoSha256: source.sha256,
   });
+  if (!(await verifyLocalAnalysisCheckpointChain(jobId))) throw new Error('LOCAL_CHECKPOINT_CHAIN_NOT_VERIFIED');
+  if (!(await verifyLocalAnalysisResultChain(jobId))) throw new Error('LOCAL_RESULT_CHAIN_NOT_VERIFIED');
 
   let frames: LocalDecodedVideoFrame[] = [];
   let endOfStream = false;
