@@ -113,8 +113,14 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.doesNotMatch(screen, /decodedFrames\.splice\(0,decodedFrames\.length,\.\.\.batch\.frames\)/);
   assert.match(screen, /decodedCheckpointMap\.size<500/);
   assert.match(screen, /LOCAL_VIDEO_DECODE_INCOMPLETE/);
-  assert.match(screen, /عينة زمنية متباعدة بحد أقصى 500 إطار/);
-  assert.match(screen, /ليست معالجة لكل إطار/);
+  const chunkedRunnerIndex = screen.indexOf('const summary=await runChunkedLocalVideoAnalysis(current.id');
+  assert.ok(chunkedRunnerIndex > verifyIndex, 'chunked inference must begin only after local evidence verification');
+  assert.match(screen, /runPipelineRef\.current=runBoundedChunkedPipeline/);
+  assert.match(screen, /onPress=\{\(\)=>void runBoundedChunkedPipeline\(\)\}/);
+  const chunkedRunner = readFileSync(new URL('../src/evidence/localChunkedAnalysisRunner.ts', import.meta.url), 'utf8');
+  assert.match(chunkedRunner, /maxFrames:\s*32/);
+  assert.match(chunkedRunner, /batch\.inferredFrames > 32 \|\| batch\.results\.length > 32/);
+  assert.doesNotMatch(screen, /عينة زمنية متباعدة بحد أقصى 500 إطار/);
   const decodePipeline = readFileSync(new URL("../src/evidence/localVideoDecodePipeline.ts", import.meta.url), "utf8");
   const decoderBridge = readFileSync(new URL("../src/vision/localObjectDetection.ts", import.meta.url), "utf8");
   const nativeDecoder = readFileSync(new URL("../modules/nova-ref-vision/android/src/main/java/com/novaref/vision/LocalVideoFrameDecoder.kt", import.meta.url), "utf8");
