@@ -33,7 +33,7 @@ test('timeline distinguishes actual timestamps from requested extraction times',
 });
 
 test('temporary tracklets are never presented as player identities', () => {
-  assert.match(analysis, /مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين/);
+  assert.match(analysis, /لا تمثل هويات لاعبين/);
   assert.match(tracker, /not player or referee identities/i);
   assert.match(tracker, /not continuous full-video tracking/i);
 });

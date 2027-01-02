@@ -2,6 +2,8 @@ import {useCallback,useEffect,useRef,useState,type ComponentRef} from 'react';
 import {ActivityIndicator,Image,RefreshControl,ScrollView,Text,TouchableOpacity,View} from 'react-native';
 import {useFocusEffect,Link} from 'expo-router';
 import {getLocalEvidenceSource,listLocalEvidence,verifyLocalEvidence,type SavedEvidenceFrame,type SavedEvidenceSummary} from '../../src/evidence/localEvidenceStore';
+import {runChunkedLocalVideoAnalysis,type ChunkedAnalysisSummary} from '../../src/evidence/localChunkedAnalysisRunner';
+import {loadLocalAnalysisPresentationPage} from '../../src/evidence/localAnalysisPresentationPage';
 import {listLocalAnalyses,type LocalAnalysisRecord} from '../../src/evidence/localAnalysisStore';
 import {detectLocalFrame,getLocalVisionStatus,type LocalFrameDetectionResult,type LocalVisionStatus} from '../../src/vision/localObjectDetection';
 import {cancelLocalVideoAnalysis,decodeNextLocalEvidenceBatch,pauseLocalVideoAnalysis} from '../../src/evidence/localVideoDecodePipeline';
@@ -60,6 +62,9 @@ export default function AnalysisRoomScreen(){
  const [temporalBallPlayerCues,setTemporalBallPlayerCues]=useState<ReturnType<typeof findTemporalBallPlayerCues>|null>(null);
  const [temporalCoverage,setTemporalCoverage]=useState<ReturnType<typeof auditTemporalCoverage>|null>(null);
  const [denseScan,setDenseScan]=useState<DenseCandidateScanResult|null>(null);
+ const [chunkedSummary,setChunkedSummary]=useState<ChunkedAnalysisSummary|null>(null);
+ const [chunkedPage,setChunkedPage]=useState<{pageIndex:number;pageCount:number;totalResults:number}|null>(null);
+ const [chunkedPageBusy,setChunkedPageBusy]=useState(false);
  const incidentType:IncidentType='OTHER';
  const autoRunAttemptedRef=useRef<Set<string>>(new Set());
  const knownEvidenceIdsRef=useRef<Set<string>|null>(null);
@@ -89,7 +94,7 @@ export default function AnalysisRoomScreen(){
   if(previousSelectedRef.current===selected)return;
   previousSelectedRef.current=selected;
   setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};
-  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
+  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setChunkedSummary(null);setChunkedPage(null);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
   setPerformanceSummary(null);setCandidateScan(null);setTemporalBallPlayerCues(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');
  },[selected]);
  useEffect(()=>{
@@ -125,7 +130,7 @@ export default function AnalysisRoomScreen(){
    :integrityStatus==='running'
     ?{label:'جارٍ التحقق من البصمات…',detail:'يُعاد حساب SHA-256 للفيديو الأصلي والإطارات قبل تشغيل أي رصد.',tone:C.cyan}
     :{label:'لم يبدأ التحقق بعد',detail:'وجود بصمة محفوظة لا يعني أنها تحققت. شغّل الفحص المحلي أولًا؛ لا تُعرض سلامة الأدلة على أنها مؤكدة قبل اكتماله.',tone:C.amber};
- const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setTemporalBallPlayerCues(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');};
+ const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setChunkedSummary(null);setChunkedPage(null);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setTemporalBallPlayerCues(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');};
  const runAutomaticLocalPipeline=async()=>{
   if(!current||visionBusy||audit==='running')return;
   const pipelineStartedAt=Date.now();
@@ -276,7 +281,55 @@ export default function AnalysisRoomScreen(){
    setError(message==='ANALYSIS_PAUSED_BY_USER'?'تم إيقاف التنفيذ مؤقتًا؛ نقاط فك الفيديو وإطاراتها محفوظة محليًا. سيُستكمل بعد إعادة فتح التطبيق، وقد يُعاد تشغيل رصد الإطارات.':message==='ANALYSIS_CANCELLED_BY_USER'?'تم إلغاء التحليل وتنظيف إطاراته المؤقتة.':message);
   }finally{cancelRequestedRef.current=false;pauseRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');}
  };
- runPipelineRef.current=runAutomaticLocalPipeline;
+
+ const runBoundedChunkedPipeline=async()=>{
+  if(!current||visionBusy)return;
+  cancelRequestedRef.current=false;pauseRequestedRef.current=false;
+  setAudit('running');setIntegrity(null);setVisionBusy(true);setPipelinePhase('verifying');setFailedPhase(null);
+  setError('');setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setChunkedSummary(null);setChunkedPage(null);
+  try{
+   const valid=await verifyLocalEvidence(current.id);
+   setIntegrity(valid);setAudit(valid?'passed':'failed');
+   if(!valid)throw new Error('EVIDENCE_INTEGRITY_FAILED: بصمة الفيديو أو أحد الإطارات لا تطابق السجل المحلي.');
+   const status=await getLocalVisionStatus();setModelStatus(status);
+   if(!status.modelAvailable)throw new Error('LOCAL_MODEL_UNAVAILABLE: نموذج الرصد المحلي غير متاح.');
+   setPipelinePhase('decoding');
+   const summary=await runChunkedLocalVideoAnalysis(current.id,{
+    shouldStop:()=>cancelRequestedRef.current?'cancel':pauseRequestedRef.current?'pause':null,
+    onProgress:progress=>{setVisionProgress(progress.completedFrames);setPipelinePhase('detecting');},
+   });
+   setChunkedSummary(summary);setVisionProgress(summary.completedFrames);setVisionTotalFrames(summary.completedFrames);
+   if(summary.status==='CANCELLED'){
+    setVisionResults([]);setChunkedPage(null);setError('تم إلغاء التحليل وتنظيف بيانات المهمة المحلية.');
+   }else if(summary.status==='PAUSED'){
+    setError('تم الإيقاف المؤقت بعد حفظ آخر دفعة مكتملة. اضغط استكمال التحليل لمتابعة المهمة المحلية نفسها.');
+   }else{
+    setPipelinePhase('saving');
+    if(summary.completedFrames===0)throw new Error('NO_DECODABLE_VIDEO_FRAMES');
+    const first=await loadLocalAnalysisPresentationPage({jobId:summary.jobId,pageIndex:0});
+    setVisionResults(first.frames);setChunkedPage({pageIndex:first.pageIndex,pageCount:first.pageCount,totalResults:first.totalResults});
+    setActiveTimelineFrame(first.frames[0]?.frame.imageFileName??null);
+    setError('');
+    setFailedPhase(null);
+   }
+  }catch(e){
+   setFailedPhase('detecting');setError(e instanceof Error?e.message:'تعذر إكمال التحليل المحلي المقسّم.');
+  }finally{
+   cancelRequestedRef.current=false;pauseRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');
+  }
+ };
+ const loadChunkedPage=async(pageIndex:number)=>{
+  if(!chunkedSummary||chunkedSummary.status!=='COMPLETED'||chunkedPageBusy)return;
+  setChunkedPageBusy(true);
+  try{
+   const page=await loadLocalAnalysisPresentationPage({jobId:chunkedSummary.jobId,pageIndex});
+   setVisionResults(page.frames);setChunkedPage({pageIndex:page.pageIndex,pageCount:page.pageCount,totalResults:page.totalResults});
+   setActiveTimelineFrame(page.frames[0]?.frame.imageFileName??null);
+  }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل صفحة النتائج والتحقق منها.');}
+  finally{setChunkedPageBusy(false);}
+ };
+ void runAutomaticLocalPipeline; // Retained temporarily as a migration reference; production UI now uses the bounded runner.
+ runPipelineRef.current=runBoundedChunkedPipeline;
  useEffect(()=>{
   if(!current||!modelStatus?.modelAvailable||loading)return;
   const evidenceId=current.id;
@@ -298,7 +351,7 @@ export default function AnalysisRoomScreen(){
   &&savedAnalysis.frameCount>0
   &&savedAnalysis.frames.length===savedAnalysis.frameCount
   &&savedAnalysis.frames.every(frame=>frame.timestampBasis==='actual'&&/^[a-fA-F0-9]{64}$/.test(frame.sha256));
- const liveInferenceComplete=visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy;
+ const liveInferenceComplete=Boolean(chunkedSummary?.status==='COMPLETED')||visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy;
  const stage04=liveInferenceComplete||persistedInferenceComplete?'passed':modelStatus?.modelAvailable?'pending':'blocked';
  const detectedCount=visionResults.length>0
   ?visionResults.reduce((sum,item)=>sum+item.result.detections.length,0)
@@ -352,17 +405,19 @@ export default function AnalysisRoomScreen(){
    <Text style={{color:C.white,fontSize:18,fontWeight:'900'}}>رصد اللاعبين والكرة</Text>
    <Text style={{color:C.muted,fontSize:11,lineHeight:19}}>النموذج الحالي EfficientDet-Lite0 (COCO) يرصد عناصر عامة مثل person وsports ball. لا يتعرف على المخالفات ولا يقرر التسلل أو صحة الهدف.</Text>
    <Text style={{color:modelStatus?.modelAvailable?C.mint:C.amber,fontSize:11,fontWeight:'900'}}>{modelStatus?.modelAvailable?'MODEL READY · ANDROID LOCAL':'MODEL NOT READY · '+(modelStatus?.status??'CHECKING')}</Text>{modelStatus?.modelError?<Text selectable style={{color:C.amber,fontSize:10,lineHeight:16}}>تفاصيل الخطأ الأصلي: {modelStatus.modelError}</Text>:null}
-   <TouchableOpacity disabled={!modelStatus?.modelAvailable||visionBusy||audit==='running'} onPress={()=>void runAutomaticLocalPipeline()} style={{backgroundColor:modelStatus?.modelAvailable?'#1D4C50':'#263348',borderRadius:12,padding:14,alignItems:'center',opacity:visionBusy||audit==='running'||!modelStatus?.modelAvailable?0.55:1}}>
+   <TouchableOpacity disabled={!modelStatus?.modelAvailable||visionBusy||audit==='running'} onPress={()=>void runBoundedChunkedPipeline()} style={{backgroundColor:modelStatus?.modelAvailable?'#1D4C50':'#263348',borderRadius:12,padding:14,alignItems:'center',opacity:visionBusy||audit==='running'||!modelStatus?.modelAvailable?0.55:1}}>
     <Text style={{color:C.white,fontWeight:'900'}}>{visionBusy?('جارٍ الفحص والرصد '+visionProgress+'/'+(visionTotalFrames||'—')+'…'):'ابدأ التحليل المحلي التلقائي / RUN LOCAL ANALYSIS'}</Text>
    </TouchableOpacity>
-   <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>بضغطة واحدة: التحقق من سلامة المصدر، ثم فك إطارات الفيديو محليًا واستخراج عينة زمنية متباعدة بحد أقصى 500 إطار عبر مدة الفيديو، ثم الرصد العام. ليست معالجة لكل إطار؛ قد تفوت الوقائع القصيرة، ولا يصدر قرار تحكيمي.</Text>
-   {visionBusy?<View style={{height:5,backgroundColor:'#263348',borderRadius:5,overflow:'hidden'}}><View style={{height:5,width:(visionProgress/Math.max(visionTotalFrames,1)*100)+'%',backgroundColor:C.mint}}/></View>:null}
+   <Text style={{color:C.muted,fontSize:10,lineHeight:17}}>بضغطة واحدة: التحقق من سلامة المصدر، ثم فك الفيديو والاستدلال المحلي على دفعات متتابعة لا تتجاوز 32 إطارًا. تُحفظ النتائج محليًا وتُعرض صفحة واحدة في كل مرة. هذا رصد عام وليس تحليلًا تحكيميًا متخصصًا، ولا يضمن فحص كل إطار.</Text>
+   {visionBusy?<Text accessibilityLiveRegion="polite" style={{color:C.cyan,fontSize:10}}>تمت معالجة {visionProgress} إطارًا محليًا · إجمالي الإطارات سيظهر بعد اكتمال المسح</Text>:null}
     {visionBusy?<Text accessibilityLiveRegion="polite" style={{color:C.cyan,fontSize:10,fontWeight:'900'}}>{pipelinePhase==='verifying'?'المرحلة 1/5 · التحقق من سلامة الأدلة':pipelinePhase==='decoding'?'المرحلة 2/5 · فك إطارات الفيديو محليًا':pipelinePhase==='detecting'?'المرحلة 3/5 · رصد الإطارات محليًا':pipelinePhase==='tracking'?'المرحلة 4/5 · تنظيم الرصد الزمني':pipelinePhase==='saving'?'المرحلة 5/5 · حفظ سجل التحليل محليًا':'جارٍ تجهيز التحليل'}</Text>:null}
    {visionBusy&&pipelinePhase!=='saving'?<>
-    <TouchableOpacity accessibilityRole="button" onPress={()=>{pauseRequestedRef.current=true;setError('جارٍ حفظ نقطة الاستكمال وإيقاف التحليل مؤقتًا…');}} style={{borderWidth:1,borderColor:C.amber,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.amber,fontWeight:'900'}}>إيقاف مؤقت مع حفظ الاستكمال / PAUSE & RESUME</Text></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" onPress={()=>{pauseRequestedRef.current=true;setError('جارٍ إيقاف التحليل بعد اكتمال الدفعة الحالية…');}} style={{borderWidth:1,borderColor:C.amber,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.amber,fontWeight:'900'}}>إيقاف مؤقت مع حفظ الاستكمال / PAUSE & RESUME</Text></TouchableOpacity>
     <TouchableOpacity accessibilityRole="button" onPress={()=>{cancelRequestedRef.current=true;setError('جارٍ إلغاء التحليل وتنظيف ملفاته المؤقتة…');}} style={{borderWidth:1,borderColor:C.red,borderRadius:11,padding:11,alignItems:'center'}}><Text style={{color:C.red,fontWeight:'900'}}>إلغاء وتنظيف / CANCEL & CLEAN</Text></TouchableOpacity>
    </>:null}
-   {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>اكتمل الرصد لهذه العينة: {visionResults.length} من {visionTotalFrames} إطارًا · {detectedCount} رصد عام. {savedAnalysisId?'حُفظ سجل الرصد محليًا على الجهاز.':'جارٍ حفظ سجل الرصد المحلي أو تعذر حفظه؛ راجع رسالة الحالة أعلاه.'} تكوّنت {temporalTrackCount} مسارات رصد مؤقتة بين العينة، وليست هويات لاعبين. لا يوجد حكم تحكيمي.</Text>:null}
+   {chunkedSummary?<View style={{backgroundColor:'#0B1422',borderRadius:12,padding:12,gap:6}}><Text style={{color:C.cyan,fontWeight:'900'}}>BOUNDED LOCAL ANALYSIS</Text><Text style={{color:C.white,fontSize:11}}>الحالة: {chunkedSummary.status} · دفعات: {chunkedSummary.batchCount} · إطارات: {chunkedSummary.completedFrames}</Text><Text style={{color:C.amber,fontSize:10}}>النطاق: رصد COCO عام فقط · لا نموذج تحكيمي · لا قرار آلي.</Text>{chunkedSummary.status==='PAUSED'?<TouchableOpacity disabled={visionBusy} onPress={()=>void runBoundedChunkedPipeline()} style={{backgroundColor:'#31516C',padding:10,borderRadius:9,alignItems:'center'}}><Text style={{color:C.white,fontWeight:'900'}}>استكمال المهمة المحفوظة / RESUME</Text></TouchableOpacity>:null}</View>:null}
+   {chunkedPage?<View style={{backgroundColor:'#0B1422',borderRadius:12,padding:12,gap:8}}><Text style={{color:C.cyan,fontWeight:'900'}}>RESULT PAGES · صفحة نتائج موثقة</Text><Text style={{color:C.white,fontSize:11}}>الصفحة {chunkedPage.pageIndex+1} من {chunkedPage.pageCount} · إجمالي النتائج {chunkedPage.totalResults} · الحد الأقصى 32 إطارًا بالصفحة</Text><View style={{flexDirection:'row',gap:8}}><TouchableOpacity disabled={chunkedPage.pageIndex===0||chunkedPageBusy} onPress={()=>void loadChunkedPage(chunkedPage.pageIndex-1)} style={{flex:1,padding:10,borderRadius:9,backgroundColor:'#263348',opacity:chunkedPage.pageIndex===0||chunkedPageBusy?0.4:1}}><Text style={{color:C.white,textAlign:'center',fontWeight:'900'}}>السابق</Text></TouchableOpacity><TouchableOpacity disabled={chunkedPage.pageIndex+1>=chunkedPage.pageCount||chunkedPageBusy} onPress={()=>void loadChunkedPage(chunkedPage.pageIndex+1)} style={{flex:1,padding:10,borderRadius:9,backgroundColor:'#263348',opacity:chunkedPage.pageIndex+1>=chunkedPage.pageCount||chunkedPageBusy?0.4:1}}><Text style={{color:C.white,textAlign:'center',fontWeight:'900'}}>التالي</Text></TouchableOpacity></View>{chunkedPageBusy?<ActivityIndicator color={C.mint}/>:null}</View>:null}
+   {visionResults.length>0?<Text style={{color:C.mint,fontSize:11,fontWeight:'800'}}>الصفحة الحالية: {visionResults.length} إطارًا من إجمالي {visionTotalFrames} · {detectedCount} رصد عام في الصفحة. النتائج محفوظة محليًا في دفعات؛ لا تُحمّل جميع الإطارات إلى الذاكرة. لا يوجد حكم تحكيمي.</Text>:null}
    {temporalCoverage?<View style={[panel,{borderColor:temporalCoverage.status==='SAMPLED_TEMPORAL_COVERAGE_ONLY'?'#32645D':'#70522E'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>TEMPORAL COVERAGE AUDIT · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:12,fontWeight:'900'}}>{temporalCoverage.status==='SAMPLED_TEMPORAL_COVERAGE_ONLY'?'فجوات العينة ضمن الحد المحدد':'تغطية العينة الزمنية غير مكتملة أو غير قابلة للتحقق'}</Text><Text style={{color:C.white,fontSize:10}}>إطارات ذات توقيت فعلي: {temporalCoverage.actualTimestampCount}/{temporalCoverage.frameCount} · أكبر فجوة: {temporalCoverage.maxObservedGapSeconds===null?'غير متاح':temporalCoverage.maxObservedGapSeconds.toFixed(2)+' ثانية'} · فجوات أكبر من الحد: {temporalCoverage.gapsOverLimit}</Text><Text style={{color:C.white,fontSize:10}}>حدود المقطع: البداية {temporalCoverage.startBoundaryGapSeconds===null?'غير متاح':temporalCoverage.startBoundaryGapSeconds.toFixed(2)+' ث'} · النهاية {temporalCoverage.endBoundaryGapSeconds===null?'المدة الأصلية غير متاحة':temporalCoverage.endBoundaryGapSeconds.toFixed(2)+' ث'} · {temporalCoverage.boundaryCoverage==='UNKNOWN'?'مدة الفيديو الأصلية غير موثقة':temporalCoverage.boundaryCoverage==='WITHIN_TOLERANCE'?'ضمن هامش التغطية':'فجوة عند حدود المقطع'}</Text><Text style={{color:C.amber,fontSize:9,lineHeight:15}}>حتى عند اجتياز الفحص، هذا لا يعني فحص كل إطار؛ قد تقع واقعة قصيرة بين العينات. لا يُستنتج غياب مخالفة ولا يصدر قرار تحكيمي.</Text></View>:null}
    {temporalBallPlayerCues?<View style={[panel,{borderColor:'#57452A'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>TEMPORAL PLAYER / BALL CUES · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:13,fontWeight:'900'}}>مؤشرات اقتراب الكرة من مسارات الأشخاص</Text><Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>عدد المؤشرات: {temporalBallPlayerCues.cues.length} · لا تثبت لمس الكرة أو الاستحواذ أو المخالفة.</Text>{temporalBallPlayerCues.cues.slice(0,10).map(cue=><Text key={cue.cueId} style={{color:C.muted,fontSize:10}}>• اقتراب بصري محتمل · أقرب مسافة {cue.minimumImagePlaneDistance.toFixed(3)} من أبعاد الصورة · {cue.closestApproachSeconds.toFixed(2)} ث · {cue.sharedObservationCount} مشاهدات متزامنة</Text>)}{temporalBallPlayerCues.excludedAmbiguousTrackletCount>0?<Text style={{color:C.amber,fontSize:10}}>استُبعدت مسارات ملتبسة: {temporalBallPlayerCues.excludedAmbiguousTrackletCount}.</Text>:null}<Text style={{color:C.amber,fontSize:9,lineHeight:15}}>المؤشرات مبنية على صناديق رصد عامة ومسارات مؤقتة في مستوى الصورة فقط؛ لا تمثل هوية لاعب أو تلامسًا فعليًا أو دليلًا تحكيميًا. لا يصدر قرار آلي.</Text></View>:null}
    {candidateScan?<View style={[panel,{borderColor:'#57452A'}]}><Text style={{color:C.cyan,fontWeight:'900'}}>AUTOMATIC EVENT TRIAGE · LOCAL ONLY</Text><Text style={{color:C.white,fontSize:15,fontWeight:'900'}}>فحص مرشحات الوقائع وإعادة المسح المكثف</Text><Text style={{color:C.white,fontSize:11}}>حالة الفحص: {candidateScan.status==='CANDIDATE_WINDOWS_FOUND'?'تم العثور على مرشحات قرب بصري':'لم تظهر مرشحات قرب في العينة'}</Text><Text style={{color:C.amber,fontSize:11,fontWeight:'900'}}>عدد المرشحات: {candidateScan.candidates.length} · ليست مخالفات مؤكدة أو لمسات كرة.</Text>{candidateScan.candidates.slice(0,12).map(candidate=><Text key={candidate.candidateId} style={{color:C.muted,fontSize:10}}>• {candidate.candidateType==='PERSON_PROXIMITY_CANDIDATE'?'تقارب بين شخصين':'كرة بالقرب من شخص'} · {candidate.timestampSeconds.toFixed(2)} ثانية · ثقة كشف العناصر {Math.round(candidate.confidence*100)}%</Text>)}{denseScan?<><Text style={{color:C.mint,fontSize:11,fontWeight:'900'}}>إعادة المسح المكثف: {denseScan.status}</Text><Text style={{color:C.white,fontSize:10}}>نوافذ: {denseScan.windows.length} · إطارات مفكوكة: {denseScan.totalDecodedFrames} · زمن الاستدلال: {denseScan.totalInferenceMs.toFixed(1)} ms</Text>{denseScan.unscannedCandidateIds.length>0?<Text style={{color:C.amber,fontSize:10,fontWeight:'900'}}>تنبيه تغطية: {denseScan.unscannedCandidateIds.length} مرشح لم يُفحص بسبب حد النوافذ · الحالة PARTIAL</Text>:null}</>:candidateScan.candidates.length===0?<Text style={{color:C.muted,fontSize:10}}>لم تُشغّل إعادة المسح المكثف لعدم وجود مرشحات في العينة الأولية.</Text>:<Text style={{color:C.amber,fontSize:10}}>إعادة المسح المكثف قيد التنفيذ أو لم تكتمل.</Text>}<Text style={{color:C.amber,fontSize:9,lineHeight:16}}>هذه مؤشرات تقريب هندسي لصناديق الرصد العامة فقط؛ لا تثبت تلامسًا أو مخالفة أو تسللًا. الإطارات المؤقتة تُحذف بعد كل نافذة، ولا يصدر أي قرار تحكيمي.</Text></View>:null}

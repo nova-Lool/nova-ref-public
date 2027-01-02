@@ -55,7 +55,8 @@ assert.ok(readinessPresentation.includes('OFFSIDE_GEOMETRY_NOT_VERIFIABLE'), 'Sh
 assert.ok(localRoom.includes('لم يصدر قرار تحكيمي') && localRoom.includes('NO_DECISION_ISSUED'), 'Analysis Room must clearly abstain from unvalidated referee verdicts.');
 assert.ok(localRoom.includes('specializedModelValidated:false'), 'The UI must fail closed until an incident-specific model is validated.');
 assert.ok(localRoom.includes('autoRunAttemptedRef'), 'New local evidence must be scanned automatically once.');
-assert.ok(localRoom.includes('runPipelineRef.current=runAutomaticLocalPipeline'), 'Automatic scan must use the same guarded local pipeline as manual retry.');
+assert.ok(localRoom.includes('runPipelineRef.current=runAutomaticLocalPipeline') || localRoom.includes('runPipelineRef.current=runBoundedChunkedPipeline'), 'Automatic scan must use the same guarded local pipeline as manual retry.');
+assert.ok(localRoom.includes('runChunkedLocalVideoAnalysis') && localRoom.includes('loadLocalAnalysisPresentationPage'), 'The Analysis Room must use bounded chunked inference and verified result-page hydration.');
 assert.ok(localRoom.includes('listLocalAnalyses()'), 'Existing local analysis records must prevent duplicate automatic scans.');
 assert.ok(localRoom.includes('if(visionBusy)return'), 'Evidence selection must be locked while a scan is active.');
 assert.ok(localRoom.includes('cancelRequestedRef'), 'Local analysis must expose a safe cancellation signal.');

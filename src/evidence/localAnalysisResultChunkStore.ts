@@ -63,7 +63,7 @@ function validateResult(value: unknown): PersistedLocalFrameResult {
   const record = value as PersistedLocalFrameResult;
   if (!Number.isInteger(record.sequence) || record.sequence < 1 ||
       !Number.isFinite(record.timestampMs) || record.timestampMs < 0 ||
-      typeof record.frameFileName !== 'string' || !/^frame-[a-zA-Z0-9_-]+\\.jpg$/.test(record.frameFileName) ||
+      typeof record.frameFileName !== 'string' || !/^frame-[a-zA-Z0-9_-]+\.jpg$/.test(record.frameFileName) ||
       typeof record.frameSha256 !== 'string' || !/^[a-fA-F0-9]{64}$/.test(record.frameSha256) ||
       !record.result || record.result.status !== 'COMPLETED' ||
       record.result.refereeDecisionModel !== false ||
@@ -76,7 +76,7 @@ async function readManifest(jobId: string): Promise<ResultManifest | null> {
   const folder = directory(jobId);
   if (!folder.exists) return null;
   const entries = folder.list().filter((entry): entry is File =>
-    entry instanceof File && /^manifest-rev-\\d{8}\\.json$/.test(entry.name),
+    entry instanceof File && /^manifest-rev-\d{8}\.json$/.test(entry.name),
   ).sort((a, b) => a.name.localeCompare(b.name));
   if (!entries.length) return null;
   const latest = JSON.parse(await entries[entries.length - 1].text()) as ResultManifest;
