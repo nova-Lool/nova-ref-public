@@ -118,3 +118,19 @@ Production approval requires a frozen, lawful, match-disjoint real-world test se
 - IFAB official Laws and law changes: https://www.theifab.com/
 
 This document is a research and engineering gate, not a claim that any of these external datasets or models has already been downloaded, licensed, trained, converted, benchmarked, or integrated into NOVA REF.
+
+
+## 8. Specific model candidates: feasibility and legal blockers
+
+### X-VARS / SoccerNet-XFoul
+The upstream `heldJan/X-VARS` README confirms that the project publishes an offline demo intended for a laptop, uses a fine-tuned CLIP visual encoder, two task-specific classification heads, and a Vicuna-v1.1/LLaVA-derived language model. Its documented environment includes CUDA-enabled PyTorch 2.2.1, torchvision, flash-attention, and Transformers. This is a research baseline, not evidence of an Android-ready LiteRT/ONNX package. No verified Android conversion, mobile latency/memory benchmark, APK packaging license, or NOVA REF parity result has been established.
+
+The upstream README says the SoccerNet-XFoul video clips require an NDA/password. The paper and README describe multiple referee answers per action (about 1.5 answers per question on average), so the validation design must preserve the annotator distribution and disagreement. The X-VARS repository's root did not expose a LICENSE file in the inspected revision; do not infer a license from the paper, public GitHub visibility, or its dependencies. Obtain explicit rights for code, model weights, data, and commercial redistribution before any integration.
+
+### VARS / SoccerNet-MVFoul
+The upstream `SoccerNet/sn-mvfoul` README describes a multi-view system trained/evaluated on foul clips with at least two live-action views and at least one replay view. Its listed split sizes are 2,916 training actions, 411 validation actions, 301 test actions, and 273 challenge actions without labels. This is useful foul/severity research, but its multi-view input assumption is a major mismatch for NOVA REF's single uploaded clip: do not pretend the model's original evaluation transfers to a single-view phone upload.
+
+The inspected VARS repository contains a GPL-3.0 LICENSE. Its weights are linked separately from the repository. The SoccerNet MVFouls 2025 dataset is explicitly marked `soccernet-nda` on Hugging Face and requires access approval and NDA acceptance. These restrictions are blockers for bundling the dataset or model in a consumer APK unless compatible written permissions are obtained. GPL-3.0 obligations also require a separate distribution/compliance review before incorporating or adapting the code into NOVA REF.
+
+### Decision
+Neither X-VARS nor VARS is approved for direct APK integration at this stage. The correct next step is an offline research-only reproduction/evaluation in a controlled workspace after confirming rights, followed by single-view adaptation experiments and held-out evaluation. Only a small, independently validated, rights-cleared model component should be considered for on-device deployment. Keep the language model out of the critical verdict path unless its license, size, runtime, latency, and factual grounding are independently proven.
