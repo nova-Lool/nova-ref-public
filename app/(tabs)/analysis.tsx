@@ -323,6 +323,7 @@ export default function AnalysisRoomScreen(){
   }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل صفحة النتائج والتحقق منها.');}
   finally{setChunkedPageBusy(false);}
  };
+ void runAutomaticLocalPipeline; // Retained temporarily as a migration reference; production UI now uses the bounded runner.
  runPipelineRef.current=runBoundedChunkedPipeline;
  useEffect(()=>{
   if(!current||!modelStatus?.modelAvailable||loading)return;
