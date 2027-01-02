@@ -2,6 +2,8 @@ import {useCallback,useEffect,useRef,useState,type ComponentRef} from 'react';
 import {ActivityIndicator,Image,RefreshControl,ScrollView,Text,TouchableOpacity,View} from 'react-native';
 import {useFocusEffect,Link} from 'expo-router';
 import {getLocalEvidenceSource,listLocalEvidence,verifyLocalEvidence,type SavedEvidenceFrame,type SavedEvidenceSummary} from '../../src/evidence/localEvidenceStore';
+import {runChunkedLocalVideoAnalysis,type ChunkedAnalysisSummary} from '../../src/evidence/localChunkedAnalysisRunner';
+import {loadLocalAnalysisPresentationPage} from '../../src/evidence/localAnalysisPresentationPage';
 import {listLocalAnalyses,type LocalAnalysisRecord} from '../../src/evidence/localAnalysisStore';
 import {detectLocalFrame,getLocalVisionStatus,type LocalFrameDetectionResult,type LocalVisionStatus} from '../../src/vision/localObjectDetection';
 import {cancelLocalVideoAnalysis,decodeNextLocalEvidenceBatch,pauseLocalVideoAnalysis} from '../../src/evidence/localVideoDecodePipeline';
@@ -60,6 +62,9 @@ export default function AnalysisRoomScreen(){
  const [temporalBallPlayerCues,setTemporalBallPlayerCues]=useState<ReturnType<typeof findTemporalBallPlayerCues>|null>(null);
  const [temporalCoverage,setTemporalCoverage]=useState<ReturnType<typeof auditTemporalCoverage>|null>(null);
  const [denseScan,setDenseScan]=useState<DenseCandidateScanResult|null>(null);
+ const [chunkedSummary,setChunkedSummary]=useState<ChunkedAnalysisSummary|null>(null);
+ const [chunkedPage,setChunkedPage]=useState<{pageIndex:number;pageCount:number;totalResults:number}|null>(null);
+ const [chunkedPageBusy,setChunkedPageBusy]=useState(false);
  const incidentType:IncidentType='OTHER';
  const autoRunAttemptedRef=useRef<Set<string>>(new Set());
  const knownEvidenceIdsRef=useRef<Set<string>|null>(null);
@@ -89,7 +94,7 @@ export default function AnalysisRoomScreen(){
   if(previousSelectedRef.current===selected)return;
   previousSelectedRef.current=selected;
   setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};
-  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
+  setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setChunkedSummary(null);setChunkedPage(null);setSavedAnalysisId(null);setSavedAnalysis(null);setTemporalTrackCount(0);setTemporalTracking(null);
   setPerformanceSummary(null);setCandidateScan(null);setTemporalBallPlayerCues(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');
  },[selected]);
  useEffect(()=>{
@@ -125,7 +130,7 @@ export default function AnalysisRoomScreen(){
    :integrityStatus==='running'
     ?{label:'جارٍ التحقق من البصمات…',detail:'يُعاد حساب SHA-256 للفيديو الأصلي والإطارات قبل تشغيل أي رصد.',tone:C.cyan}
     :{label:'لم يبدأ التحقق بعد',detail:'وجود بصمة محفوظة لا يعني أنها تحققت. شغّل الفحص المحلي أولًا؛ لا تُعرض سلامة الأدلة على أنها مؤكدة قبل اكتماله.',tone:C.amber};
- const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setTemporalBallPlayerCues(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');};
+ const chooseEvidence=(id:string)=>{if(visionBusy)return;setSelected(id);setAudit('idle');setIntegrity(null);setActiveTimelineFrame(null);frameOffsetsRef.current={};setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setChunkedSummary(null);setChunkedPage(null);setSavedAnalysisId(null);setTemporalTrackCount(0);setTemporalTracking(null);setPerformanceSummary(null);setCandidateScan(null);setTemporalBallPlayerCues(null);setTemporalCoverage(null);setDenseScan(null);setFailedPhase(null);setError('');};
  const runAutomaticLocalPipeline=async()=>{
   if(!current||visionBusy||audit==='running')return;
   const pipelineStartedAt=Date.now();
@@ -346,7 +351,7 @@ export default function AnalysisRoomScreen(){
   &&savedAnalysis.frameCount>0
   &&savedAnalysis.frames.length===savedAnalysis.frameCount
   &&savedAnalysis.frames.every(frame=>frame.timestampBasis==='actual'&&/^[a-fA-F0-9]{64}$/.test(frame.sha256));
- const liveInferenceComplete=visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy;
+ const liveInferenceComplete=Boolean(chunkedSummary?.status==='COMPLETED')||visionTotalFrames>0&&visionResults.length===visionTotalFrames&&!visionBusy;
  const stage04=liveInferenceComplete||persistedInferenceComplete?'passed':modelStatus?.modelAvailable?'pending':'blocked';
  const detectedCount=visionResults.length>0
   ?visionResults.reduce((sum,item)=>sum+item.result.detections.length,0)
