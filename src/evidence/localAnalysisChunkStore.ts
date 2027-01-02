@@ -75,7 +75,7 @@ function validateCheckpoint(value: unknown): ChunkedLocalCheckpoint {
     !Number.isFinite(checkpoint.timestampMs) || checkpoint.timestampMs < 0 ||
     !Number.isFinite(checkpoint.requestedTimestampMs) || checkpoint.requestedTimestampMs < 0 ||
     typeof checkpoint.frameFileName !== 'string' ||
-    !/^frame-[a-zA-Z0-9_-]+\\.jpg$/.test(checkpoint.frameFileName) ||
+    !/^frame-[a-zA-Z0-9_-]+\.jpg$/.test(checkpoint.frameFileName) ||
     typeof checkpoint.frameSha256 !== 'string' ||
     !/^[a-fA-F0-9]{64}$/.test(checkpoint.frameSha256)
   ) throw new Error('LOCAL_CHECKPOINT_INVALID');
@@ -111,16 +111,14 @@ async function readLatestManifest(jobId: string): Promise<ChunkManifest | null> 
   const folder = jobDirectory(jobId);
   if (!folder.exists) return null;
   const manifestEntries = folder.list().filter((entry): entry is File =>
-    entry instanceof File && /^manifest-rev-\\d{8}\\.json$/.test(entry.name),
+    entry instanceof File && /^manifest-rev-\d{8}\.json$/.test(entry.name),
   ).sort((a, b) => a.name.localeCompare(b.name));
   if (manifestEntries.length === 0) return null;
   // A committed manifest filename with invalid content is corruption, not a reason to roll back.
   const newest = manifestEntries[manifestEntries.length - 1];
   const latest = validateManifest(JSON.parse(await newest.text()), jobId);
-  if (latest) {
-    const expectedName = `manifest-rev-${String(latest.revision).padStart(8, '0')}.json`;
-    if (!manifestFile(jobId, latest.revision).exists || expectedName.length === 0) throw new Error('LOCAL_CHUNK_MANIFEST_MISSING');
-  }
+  const expectedName = `manifest-rev-${String(latest.revision).padStart(8, '0')}.json`;
+  if (newest.name !== expectedName) throw new Error('LOCAL_CHUNK_MANIFEST_REVISION_MISMATCH');
   return latest;
 }
 
@@ -322,6 +320,7 @@ export async function readLocalAnalysisCheckpointChunk(input: {
     previousDigest = prior.digest;
   }
   const current = await readAndVerifyChunk(input.jobId, input.chunkIndex, previousDigest);
+  if (current.chunk.sourceVideoSha256.toLowerCase() !== manifest.sourceVideoSha256.toLowerCase()) throw new Error('LOCAL_CHECKPOINT_SOURCE_HASH_MISMATCH');
   if (input.chunkIndex === manifest.checkpointChunkCount &&
       current.digest !== manifest.chainHeadSha256) {
     throw new Error('LOCAL_CHECKPOINT_CHAIN_HEAD_MISMATCH');
@@ -338,6 +337,7 @@ export async function verifyLocalAnalysisCheckpointChain(jobId: string): Promise
   let lastTimestampMs = -1;
   for (let index = 1; index <= manifest.checkpointChunkCount; index += 1) {
     const verified = await readAndVerifyChunk(jobId, index, previousDigest);
+    if (verified.chunk.sourceVideoSha256.toLowerCase() !== manifest.sourceVideoSha256.toLowerCase()) throw new Error('LOCAL_CHECKPOINT_SOURCE_HASH_MISMATCH');
     if (verified.chunk.firstSequence !== completedFrames + 1) throw new Error('LOCAL_CHECKPOINT_CHAIN_SEQUENCE_GAP');
     completedFrames = verified.chunk.lastSequence;
     lastTimestampMs = verified.chunk.checkpoints[verified.chunk.checkpoints.length - 1].timestampMs;
