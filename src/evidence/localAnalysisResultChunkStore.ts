@@ -35,6 +35,7 @@ type ResultManifest = {
 };
 
 let queue: Promise<void> = Promise.resolve();
+const verifiedResultChains = new Map<string, { sourceVideoSha256: string; chunkDigests: string[]; resultCount: number }>();
 function locked<T>(fn: () => Promise<T>): Promise<T> {
   const result = queue.then(fn, fn);
   queue = result.then(() => undefined, () => undefined);
@@ -156,6 +157,7 @@ export async function createLocalAnalysisResultJob(input: {
       chainHeadSha256: null,
     };
     await writeImmutable(manifestFile(input.jobId, 1), JSON.stringify(initial));
+    verifiedResultChains.set(input.jobId, { sourceVideoSha256: initial.sourceVideoSha256, chunkDigests: [], resultCount: 0 });
     return { resultCount: 0, nextSequence: 1, chunkCount: 0 };
   });
 }
@@ -216,6 +218,12 @@ export async function appendLocalAnalysisResultChunk(input: {
     };
     const manifest = manifestFile(input.jobId, next.revision);
     await writeImmutable(manifest, JSON.stringify(next));
+    const cached = verifiedResultChains.get(input.jobId);
+    if (cached && cached.sourceVideoSha256 === next.sourceVideoSha256 && cached.chunkDigests.length === current.chunkCount) {
+      verifiedResultChains.set(input.jobId, { sourceVideoSha256: next.sourceVideoSha256, chunkDigests: [...cached.chunkDigests, digest], resultCount: next.resultCount });
+    } else {
+      verifiedResultChains.delete(input.jobId);
+    }
     return { resultCount: next.resultCount, nextSequence: next.nextSequence, chunkCount: next.chunkCount };
   });
 }
@@ -257,20 +265,65 @@ export async function verifyLocalAnalysisResultChain(jobId: string): Promise<boo
   if (!manifest) return false;
   let previous: string | null = null;
   let count = 0;
+  const chunkDigests: string[] = [];
   for (let index = 1; index <= manifest.chunkCount; index += 1) {
     const current = await readChunk(jobId, index, previous);
     if (current.chunk.sourceVideoSha256.toLowerCase() !== manifest.sourceVideoSha256.toLowerCase() ||
         current.chunk.firstSequence !== count + 1) throw new Error('LOCAL_RESULT_CHAIN_INVALID');
     count = current.chunk.lastSequence;
     previous = current.digest;
+    chunkDigests.push(current.digest);
   }
   if (count !== manifest.resultCount || count + 1 !== manifest.nextSequence ||
       previous !== manifest.chainHeadSha256) throw new Error('LOCAL_RESULT_MANIFEST_MISMATCH');
+  verifiedResultChains.set(jobId, { sourceVideoSha256: manifest.sourceVideoSha256, chunkDigests, resultCount: manifest.resultCount });
   return true;
 }
 
- 
+
+
+/** Read one verified result page (32 frames maximum) without materializing prior pages. */
+export async function readLocalAnalysisResultPage(input: {
+  jobId: string;
+  pageIndex: number;
+}): Promise<{ pageIndex: number; pageCount: number; totalResults: number; results: PersistedLocalFrameResult[] }> {
+  validateJobId(input.jobId);
+  if (!Number.isInteger(input.pageIndex) || input.pageIndex < 0) throw new Error('INVALID_RESULT_PAGE_INDEX');
+  let manifest = await readManifest(input.jobId);
+  if (!manifest) throw new Error('LOCAL_RESULT_JOB_NOT_FOUND');
+  if (input.pageIndex >= manifest.chunkCount) throw new Error('LOCAL_RESULT_PAGE_NOT_FOUND');
+  let verified = verifiedResultChains.get(input.jobId);
+  if (!verified || verified.sourceVideoSha256 !== manifest.sourceVideoSha256 ||
+      verified.chunkDigests.length !== manifest.chunkCount || verified.resultCount !== manifest.resultCount) {
+    await verifyLocalAnalysisResultChain(input.jobId);
+    verified = verifiedResultChains.get(input.jobId);
+  }
+  if (!verified) throw new Error('LOCAL_RESULT_CHAIN_NOT_VERIFIED');
+  // Refresh the manifest after chain verification in case a writer committed concurrently.
+  manifest = await readManifest(input.jobId);
+  if (!manifest || verified.chunkDigests.length !== manifest.chunkCount ||
+      verified.resultCount !== manifest.resultCount || verified.sourceVideoSha256 !== manifest.sourceVideoSha256) {
+    verifiedResultChains.delete(input.jobId);
+    throw new Error('LOCAL_RESULT_MANIFEST_CHANGED_DURING_PAGE_READ');
+  }
+  const chunkIndex = input.pageIndex + 1;
+  const expectedPrevious = input.pageIndex === 0 ? null : verified.chunkDigests[input.pageIndex - 1];
+  const current = await readChunk(input.jobId, chunkIndex, expectedPrevious);
+  if (current.digest !== verified.chunkDigests[input.pageIndex] ||
+      current.chunk.sourceVideoSha256.toLowerCase() !== manifest.sourceVideoSha256.toLowerCase()) {
+    verifiedResultChains.delete(input.jobId);
+    throw new Error('LOCAL_RESULT_PAGE_DIGEST_MISMATCH');
+  }
+  return {
+    pageIndex: input.pageIndex,
+    pageCount: manifest.chunkCount,
+    totalResults: manifest.resultCount,
+    results: current.chunk.results,
+  };
+}
+
 export function deleteLocalAnalysisResultJob(jobId: string): void {
+  verifiedResultChains.delete(jobId);
   const folder = directory(jobId);
   if (folder.exists) folder.delete();
 }
