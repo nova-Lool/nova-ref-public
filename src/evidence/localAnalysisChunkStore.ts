@@ -7,6 +7,7 @@ export const LOCAL_ANALYSIS_CHECKPOINT_CHUNK_SIZE = 32;
 export type ChunkedLocalCheckpoint = {
   sequence: number;
   timestampMs: number;
+  timestampUs: number;
   requestedTimestampMs: number;
   frameFileName: string;
   frameSha256: string;
@@ -73,6 +74,8 @@ function validateCheckpoint(value: unknown): ChunkedLocalCheckpoint {
   if (
     !Number.isInteger(checkpoint.sequence) || checkpoint.sequence < 1 ||
     !Number.isFinite(checkpoint.timestampMs) || checkpoint.timestampMs < 0 ||
+    !Number.isInteger(checkpoint.timestampUs) || checkpoint.timestampUs < 0 ||
+    Math.abs(checkpoint.timestampMs * 1000 - checkpoint.timestampUs) > 1000,
     !Number.isFinite(checkpoint.requestedTimestampMs) || checkpoint.requestedTimestampMs < 0 ||
     typeof checkpoint.frameFileName !== 'string' ||
     !/^frame-[a-zA-Z0-9_-]+\.jpg$/.test(checkpoint.frameFileName) ||
