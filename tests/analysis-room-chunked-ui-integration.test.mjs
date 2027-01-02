@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const screen = readFileSync(new URL('../app/(tabs)/analysis.tsx', import.meta.url), 'utf8');
+const runner = readFileSync(new URL('../src/evidence/localChunkedAnalysisRunner.ts', import.meta.url), 'utf8');
 
 test('Analysis Room invokes bounded local runner for manual and automatic analysis', () => {
   assert.match(screen, /runChunkedLocalVideoAnalysis/);
@@ -26,6 +27,8 @@ test('pause, resume and cancellation are routed to persisted chunk boundaries', 
 });
 
 test('production Analysis Room no longer claims the legacy 500-frame cap is the active path', () => {
-  assert.match(screen, /دفعات متتابعة لا تتجاوز 32 إطارًا/);
+  assert.match(screen, /runChunkedLocalVideoAnalysis/);
+  assert.match(runner, /maxFrames:\s*32/);
+  assert.match(runner, /batch\.inferredFrames > 32 \|\| batch\.results\.length > 32/);
   assert.doesNotMatch(screen, /بحد أقصى 500 إطارًا عبر مدة الفيديو/);
 });
