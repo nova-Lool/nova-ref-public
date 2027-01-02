@@ -340,6 +340,7 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
   options: { intervalMs?: number; maxFrames?: number } = {},
 ): Promise<LocalAnalysisInferenceChunkProgress> {
   const source = await getLocalEvidenceSource(evidenceId);
+  const probe = await probeLocalVideo(source.uri);
   const jobId = `job-${evidenceId}`;
   const checkpointManifest = await createChunkedLocalAnalysisJob({
     jobId,
@@ -377,7 +378,7 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
         sha256: resolved[index].sha256,
         width: resolved[index].width,
         height: resolved[index].height,
-        rotationDegrees: 0,
+        rotationDegrees: probe.rotationDegrees,
       }));
       decodedFrames = frames.length;
       break;
@@ -410,10 +411,10 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
   for (const frame of frames) {
     const result = await detectLocalFrame(
       frame.uri,
-      frame.timestampMs / 1000,
+      frame.timestampUs / 1_000_000,
       'actual',
       frame.sha256,
-      frame.rotationDegrees || rotationDegrees,
+      frame.rotationDegrees,
     );
     results.push({
       sequence: frame.sequence,
