@@ -22,7 +22,7 @@ export function createIncrementalTrackerState(options = {}) {
     lastSequence: 0,
     lastTimestampSeconds: -1,
     tracks: [],
-    diagnostics: { ambiguousFrameCount: 0, fragmentedTrackletCount: 0, rejectedOutOfOrderFrames: 0 },
+    diagnostics: { ambiguousFrameCount: 0, createdTrackletCount: 0, rejectedOutOfOrderFrames: 0 },
     scope: 'GENERIC_COCO_TRACKLETS_ONLY',
     verdictPermitted: false,
   };
@@ -124,7 +124,7 @@ export function advanceIncrementalTracker(state, frame) {
     tracks,
     diagnostics: {
       ambiguousFrameCount: state.diagnostics.ambiguousFrameCount + (ambiguous ? 1 : 0),
-      fragmentedTrackletCount: state.diagnostics.fragmentedTrackletCount +
+      createdTrackletCount: state.diagnostics.createdTrackletCount +
         detections.filter((_, index) => !usedDetections.has(index)).length,
       rejectedOutOfOrderFrames: state.diagnostics.rejectedOutOfOrderFrames,
     },
