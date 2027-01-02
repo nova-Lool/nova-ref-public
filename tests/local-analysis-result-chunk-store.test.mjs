@@ -32,7 +32,7 @@ test('interrupted inference resumes from committed frame chunks before decoding 
 
 test('exact decoder PTS survives frame checkpoint persistence and is used for inference', () => {
   assert.match(checkpoints, /timestampUs: number/);
-  assert.match(checkpoints, /timestampUs: frame\.timestampUs/);
+  assert.match(pipeline, /timestampUs: frame\.timestampUs/);
   assert.match(pipeline, /timestampUs: item\.timestampUs/);
   assert.match(pipeline, /frame\.timestampUs \/ 1_000_000/);
 });
