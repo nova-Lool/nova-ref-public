@@ -5,13 +5,15 @@ import {
   updateLocalAnalysisJob,
   type LocalAnalysisJob,
 } from './localAnalysisJobStore';
-import { decodeLocalVideoFrames, deleteLocalDecodedFrames, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
+import { decodeLocalVideoFrames, deleteLocalDecodedFrames, detectLocalFrame, probeLocalVideo, resolveLocalDecodedFrames, type LocalDecodedVideoFrame } from '../vision/localObjectDetection';
 import {
   appendLocalAnalysisCheckpointChunk,
   createChunkedLocalAnalysisJob,
   deleteChunkedLocalAnalysisJob,
   verifyLocalAnalysisCheckpointChain,
+  readLocalAnalysisCheckpointChunk,
 } from './localAnalysisChunkStore';
+import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -122,6 +124,7 @@ export async function decodeNextLocalEvidenceBatch(
       checkpoint: {
         sequence: frame.sequence,
         timestampMs: frame.timestampMs,
+        timestampUs: frame.timestampUs,
         requestedTimestampMs: frame.requestedTimestampMs,
         frameFileName: frame.frameFileName,
         frameSha256: frame.sha256,
@@ -311,4 +314,129 @@ export async function cancelChunkedLocalVideoAnalysis(evidenceId: string): Promi
   await deleteLocalDecodedFrames(jobId);
   deleteChunkedLocalAnalysisJob(jobId);
   verifiedChunkChains.delete(jobId);
+}
+
+
+export type LocalAnalysisInferenceChunkProgress = {
+  jobId: string;
+  completedFrames: number;
+  nextSequence: number;
+  decodedFrames: number;
+  inferredFrames: number;
+  endOfStream: boolean;
+  elapsedMs: number;
+  rotationDegrees: number;
+  results: PersistedLocalFrameResult[];
+};
+
+/**
+ * Resume-safe, bounded decode + generic inference. If decoding was committed
+ * before a process interruption but inference was not, the next invocation
+ * re-reads that persisted frame chunk and completes inference before decoding
+ * more video. Only one chunk (at most 32 frames/results) is held in memory.
+ */
+export async function analyzeNextChunkedLocalEvidenceBatch(
+  evidenceId: string,
+  options: { intervalMs?: number; maxFrames?: number } = {},
+): Promise<LocalAnalysisInferenceChunkProgress> {
+  const source = await getLocalEvidenceSource(evidenceId);
+  const jobId = `job-${evidenceId}`;
+  const checkpointManifest = await createChunkedLocalAnalysisJob({
+    jobId,
+    sourceVideoSha256: source.sha256,
+  });
+  const resultProgress = await createLocalAnalysisResultJob({
+    jobId,
+    sourceVideoSha256: source.sha256,
+  });
+
+  let frames: LocalDecodedVideoFrame[] = [];
+  let endOfStream = false;
+  let elapsedMs = 0;
+  let rotationDegrees = 0;
+  let decodedFrames = 0;
+
+  if (resultProgress.nextSequence <= checkpointManifest.nextSequence - 1) {
+    // Recover a committed decode chunk whose inference results were not yet committed.
+    for (let chunkIndex = 1; chunkIndex <= checkpointManifest.checkpointChunkCount; chunkIndex += 1) {
+      const checkpoints = await readLocalAnalysisCheckpointChunk({ jobId, chunkIndex });
+      const pending = checkpoints.filter(item => item.sequence >= resultProgress.nextSequence);
+      if (pending.length === 0) continue;
+      const resolved = await resolveLocalDecodedFrames(
+        jobId,
+        pending.map(item => item.frameFileName),
+        pending.map(item => item.frameSha256),
+      );
+      frames = pending.map((item, index) => ({
+        sequence: item.sequence,
+        timestampUs: item.timestampUs,
+        timestampMs: item.timestampMs,
+        requestedTimestampMs: item.requestedTimestampMs,
+        frameFileName: item.frameFileName,
+        uri: resolved[index].uri,
+        sha256: resolved[index].sha256,
+        width: resolved[index].width,
+        height: resolved[index].height,
+        rotationDegrees: 0,
+      }));
+      decodedFrames = frames.length;
+      break;
+    }
+    if (frames.length === 0) throw new Error('LOCAL_RESULT_CHECKPOINT_GAP');
+  } else {
+    const decoded = await decodeNextChunkedLocalEvidenceBatch(evidenceId, options);
+    frames = decoded.frames;
+    decodedFrames = decoded.decodedThisBatch;
+    endOfStream = decoded.endOfStream;
+    elapsedMs = decoded.elapsedMs;
+    rotationDegrees = decoded.rotationDegrees;
+  }
+
+  if (frames.length === 0) {
+    return {
+      jobId,
+      completedFrames: resultProgress.resultCount,
+      nextSequence: resultProgress.nextSequence,
+      decodedFrames,
+      inferredFrames: 0,
+      endOfStream,
+      elapsedMs,
+      rotationDegrees,
+      results: [],
+    };
+  }
+
+  const results: PersistedLocalFrameResult[] = [];
+  for (const frame of frames) {
+    const result = await detectLocalFrame(
+      frame.uri,
+      frame.timestampMs / 1000,
+      'actual',
+      frame.sha256,
+      frame.rotationDegrees || rotationDegrees,
+    );
+    results.push({
+      sequence: frame.sequence,
+      timestampMs: frame.timestampMs,
+      frameFileName: frame.frameFileName,
+      frameSha256: frame.sha256,
+      result,
+    });
+  }
+  const committed = await appendLocalAnalysisResultChunk({
+    jobId,
+    sourceVideoSha256: source.sha256,
+    results,
+  });
+  return {
+    jobId,
+    completedFrames: committed.resultCount,
+    nextSequence: committed.nextSequence,
+    decodedFrames,
+    inferredFrames: results.length,
+    endOfStream,
+    elapsedMs,
+    rotationDegrees,
+    results,
+  };
 }
