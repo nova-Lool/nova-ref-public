@@ -124,7 +124,6 @@ export async function decodeNextLocalEvidenceBatch(
       checkpoint: {
         sequence: frame.sequence,
         timestampMs: frame.timestampMs,
-        timestampUs: frame.timestampUs,
         requestedTimestampMs: frame.requestedTimestampMs,
         frameFileName: frame.frameFileName,
         frameSha256: frame.sha256,
