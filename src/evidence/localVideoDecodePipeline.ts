@@ -272,6 +272,7 @@ export async function decodeNextChunkedLocalEvidenceBatch(
       checkpoints: batch.frames.map((frame) => ({
         sequence: frame.sequence,
         timestampMs: frame.timestampMs,
+        timestampUs: frame.timestampUs,
         requestedTimestampMs: frame.requestedTimestampMs,
         frameFileName: frame.frameFileName,
         frameSha256: frame.sha256,
