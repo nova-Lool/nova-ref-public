@@ -134,3 +134,25 @@ The inspected VARS repository contains a GPL-3.0 LICENSE. Its weights are linked
 
 ### Decision
 Neither X-VARS nor VARS is approved for direct APK integration at this stage. The correct next step is an offline research-only reproduction/evaluation in a controlled workspace after confirming rights, followed by single-view adaptation experiments and held-out evaluation. Only a small, independently validated, rights-cleared model component should be considered for on-device deployment. Keep the language model out of the critical verdict path unless its license, size, runtime, latency, and factual grounding are independently proven.
+
+
+## 9. Additional single-view and Android deployment research
+
+### Offside research is not yet operational proof
+A 2026 peer-reviewed YOLOv8 offside proof-of-concept reports 83.0% accuracy on 240 held-out instances, with a stated 95% confidence interval of 79–87%, and explicitly describes the result as below professional benchmarks and limited by single-camera constraints and dataset size. This is useful evidence that offside geometry is difficult even with a task-specific detector; it is not a deployable model approval or a performance target to copy. NOVA REF must test camera zoom, perspective, player overlap, frame timing at the ball-played moment, and uncertainty on its own match-disjoint test set.
+
+### Small single-view foul/dive data
+A public Hugging Face dataset card describes CAS-FD as 600 five-second single-view broadcast clips for foul-versus-dive classification, licensed CC-BY-NC-4.0. Its non-commercial restriction makes it unsuitable for commercial app training/deployment without a separate rights grant. Its binary labels also do not cover the full IFAB decision space or foul severity. Treat it as research-only unless rights and task fit are resolved.
+
+### Android runtime direction
+Android's NNAPI is deprecated as of Android 15. The current Google AI Edge/LiteRT documentation supports Android deployment and model conversion from PyTorch, TensorFlow, and JAX; recent LiteRT guidance describes CPU/GPU/NPU deployment paths and model quantization. For NOVA REF, prefer a pinned, packaged, offline runtime and CPU reference path first, then enable GPU/NPU acceleration only after numerical parity, thermal, memory, and stability tests on physical devices. Do not make NNAPI a new architectural dependency. No inference runtime or accelerator is assumed to work on all Android devices.
+
+## 10. Research references added
+- X-VARS upstream implementation and data access notes: https://github.com/heldJan/X-VARS
+- VARS / SoccerNet-MVFoul upstream code and GPL-3.0 license: https://github.com/SoccerNet/sn-mvfoul
+- SoccerNet MVFouls 2025 NDA-gated dataset card: https://huggingface.co/datasets/SoccerNet/SN-MVFouls-2025
+- Single-view offside proof-of-concept (2026): https://www.nature.com/articles/s41598-026-52668-4
+- CAS-FD single-view foul/dive dataset card (CC-BY-NC-4.0): https://huggingface.co/datasets/jahid114593/foul-vs-dive-dataset
+- Android NNAPI deprecation guidance: https://developer.android.com/ndk/guides/neuralnetworks/migration-guide
+- LiteRT Android deployment and conversion overview: https://developers.google.com/edge/litert/overview
+- LiteRT on-device GPU update (28 October 2026): https://developers.googleblog.com/en/smaller-apps-and-faster-gpu-inference-with-litert-in-google-play-services/
