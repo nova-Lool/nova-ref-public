@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/evidence/localAnalysisResultChunkStore.ts', import.meta.url), 'utf8');
 
-function productionRegex(marker, terminator) {
+function productionRegex(marker, terminator, markerOffset = marker.length) {
   const markerIndex = source.indexOf(marker);
   assert.notEqual(markerIndex, -1, `Missing production regex marker: ${marker}`);
-  const patternStart = markerIndex + marker.length;
+  const patternStart = markerIndex + markerOffset;
   const patternEnd = source.indexOf(terminator, patternStart);
   assert.notEqual(patternEnd, -1, `Missing production regex terminator: ${terminator}`);
   return new RegExp(source.slice(patternStart, patternEnd));
@@ -22,7 +22,7 @@ test('production frame filename regex accepts JPEG names and rejects wildcard-li
 });
 
 test('production manifest regex accepts eight-digit revisions only', () => {
-  const manifestPattern = productionRegex('/', '/.test(entry.name)');
+  const manifestPattern = productionRegex('/^manifest-rev-', '/.test(entry.name)', 1);
   assert.equal(manifestPattern.test('manifest-rev-00000001.json'), true);
   assert.equal(manifestPattern.test('manifest-rev-12345678.json'), true);
   assert.equal(manifestPattern.test('manifest-rev-abcdefgh.json'), false);
