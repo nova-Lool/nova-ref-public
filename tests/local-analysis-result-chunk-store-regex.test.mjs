@@ -4,21 +4,32 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/evidence/localAnalysisResultChunkStore.ts', import.meta.url), 'utf8');
 
-test('result store accepts normal JPEG frame filenames using a literal dot', () => {
-  assert.ok(source.includes('!/^frame-[a-zA-Z0-9_-]+\\.jpg$/.test(record.frameFileName)'));
-  const framePattern = /^frame-[a-zA-Z0-9_-]+\.jpg$/;
+function productionRegex(marker, terminator) {
+  const markerIndex = source.indexOf(marker);
+  assert.notEqual(markerIndex, -1, `Missing production regex marker: ${marker}`);
+  const patternStart = markerIndex + marker.length;
+  const patternEnd = source.indexOf(terminator, patternStart);
+  assert.notEqual(patternEnd, -1, `Missing production regex terminator: ${terminator}`);
+  return new RegExp(source.slice(patternStart, patternEnd));
+}
+
+test('production frame filename regex accepts JPEG names and rejects wildcard-like names', () => {
+  const framePattern = productionRegex('!/', '/.test(record.frameFileName)');
   assert.equal(framePattern.test('frame-1.jpg'), true);
+  assert.equal(framePattern.test('frame-abc_2.jpg'), true);
   assert.equal(framePattern.test('frame-1Xjpg'), false);
+  assert.equal(framePattern.test('other-1.jpg'), false);
 });
 
-test('result store discovers manifest revision files with numeric revision names', () => {
-  assert.ok(source.includes('/^manifest-rev-\\d{8}\\.json$/.test(entry.name)'));
-  const manifestPattern = /^manifest-rev-\d{8}\.json$/;
+test('production manifest regex accepts eight-digit revisions only', () => {
+  const manifestPattern = productionRegex('/', '/.test(entry.name)');
   assert.equal(manifestPattern.test('manifest-rev-00000001.json'), true);
+  assert.equal(manifestPattern.test('manifest-rev-12345678.json'), true);
   assert.equal(manifestPattern.test('manifest-rev-abcdefgh.json'), false);
+  assert.equal(manifestPattern.test('manifest-rev-1234567.json'), false);
 });
 
-test('result store does not contain double-escaped filename or digit regexes', () => {
+test('production filename regexes contain single regex escapes', () => {
   const doubleBackslash = String.fromCharCode(92, 92);
   assert.equal(source.includes(doubleBackslash + '.jpg'), false);
   assert.equal(source.includes(doubleBackslash + 'd{8}'), false);
