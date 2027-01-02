@@ -110,6 +110,18 @@ class LocalVideoDecoderInstrumentedTest {
     assertTrue("Memory growth must remain below 256 MiB", growth < 256 * 1024)
   }
 
+
+  @Test fun continuesSequenceNumbersBeyondTheFormerFiveHundredFrameCeiling() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val result = LocalVideoFrameDecoder.decode(
+      context, Uri.fromFile(fixture("decoder-fixture.mp4")).toString(),
+      "job-case-sequence-over-500", 0L, 250L, 2, 501
+    )
+    val frames = result["frames"] as List<Map<String, Any>>
+    assertTrue("A bounded batch must decode beyond the former lifetime frame ceiling", frames.isNotEmpty())
+    assertEquals(501, (frames.first()["sequence"] as Number).toInt())
+  }
+
   @Test fun deletesOnlyTheCancelledJobsPrivateFrameDirectory() {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val job = File(File(context.filesDir, "nova-ref-decoded-frames"), "job-case-cancel-cleanup")
