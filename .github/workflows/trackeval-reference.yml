@@ -1,0 +1,31 @@
+name: NOVA REF official TrackEval reference gate
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nova-ref-trackeval-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  trackeval-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - name: Checkout pinned official TrackEval source
+        uses: actions/checkout@v7
+        with:
+          repository: JonathonLuiten/TrackEval
+          ref: 12c8791b303e0a0b50f753af204249e622d0281a
+          path: TrackEval
+      - name: Install pinned TrackEval runtime dependencies
+        run: python -m pip install numpy==1.23.5 scipy==1.10.1 tabulate==0.9.0
+      - name: Run official TrackEval synthetic reference tests
+        env:
+          TRACKEVAL_ROOT: TrackEval
+        run: python -m unittest discover -s tests/benchmark -p 'test_trackeval_reference_runner.py' -v
