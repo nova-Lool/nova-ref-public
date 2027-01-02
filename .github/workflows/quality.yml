@@ -80,4 +80,6 @@ jobs:
       - name: Run official reference and numerical parity tests
         env:
           TRACKEVAL_ROOT: TrackEval
-        run: python -m unittest discover -s tests/benchmark -p 'test_trackeval_*.py' -v
+        run: |
+          python -m unittest discover -s tests/benchmark -p 'test_trackeval_*.py' -v
+          python -m unittest discover -s tests/benchmark -p 'test_soccertrack_split_runner.py' -v
