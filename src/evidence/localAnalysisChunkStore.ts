@@ -242,6 +242,7 @@ export async function appendLocalAnalysisCheckpointChunk(input: {
       let replayFound: { chunk: CheckpointChunk; digest: string } | null = null;
       for (let index = 1; index <= current.checkpointChunkCount; index += 1) {
         const candidate = await readAndVerifyChunk(input.jobId, index, replayPreviousDigest);
+        if (candidate.chunk.sourceVideoSha256.toLowerCase() !== current.sourceVideoSha256.toLowerCase()) throw new Error('LOCAL_CHECKPOINT_SOURCE_HASH_MISMATCH');
         if (candidate.chunk.firstSequence === checkpoints[0].sequence) {
           replayFound = candidate;
           break;
@@ -324,6 +325,12 @@ export async function readLocalAnalysisCheckpointChunk(input: {
   if (input.chunkIndex === manifest.checkpointChunkCount &&
       current.digest !== manifest.chainHeadSha256) {
     throw new Error('LOCAL_CHECKPOINT_CHAIN_HEAD_MISMATCH');
+  }
+  if (input.chunkIndex < manifest.checkpointChunkCount) {
+    const next = await readAndVerifyChunk(input.jobId, input.chunkIndex + 1, current.digest);
+    if (next.chunk.sourceVideoSha256.toLowerCase() !== manifest.sourceVideoSha256.toLowerCase()) {
+      throw new Error('LOCAL_CHECKPOINT_SOURCE_HASH_MISMATCH');
+    }
   }
   return current.chunk.checkpoints;
 }
