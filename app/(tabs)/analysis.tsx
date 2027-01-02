@@ -18,6 +18,7 @@ import {scanCandidateWindows} from '../../src/vision/candidateEventScanner.mjs';
 import {findTemporalBallPlayerCues} from '../../src/vision/temporalBallPlayerCues.mjs';
 import {auditTemporalCoverage} from '../../src/vision/temporalCoverageAudit.mjs';
 import {scanDenseLocalCandidateWindows,type DenseCandidateScanResult} from '../../src/vision/localDenseCandidateScan';
+import {getOrderedDecodedFrameCheckpoints,mergeDecodedFrameCheckpoints} from '../../src/evidence/decodedFrameCheckpointMerge.mjs';
 
 const C={bg:'#070B14',surface:'#0D1625',panel:'#111E30',line:'#263B56',mint:'#75E2CF',cyan:'#6ABCEB',white:'#F3F7FC',muted:'#9EADC2',amber:'#F0C77A',red:'#F08E8E'};
 type AuditState='idle'|'running'|'passed'|'failed';
@@ -146,20 +147,23 @@ export default function AnalysisRoomScreen(){
    activePhase='decoding';setPipelinePhase('decoding');
    // Decode in bounded resumable batches. Each native invocation releases its
    // codec/surface resources; checkpoints let the next batch continue by actual PTS.
-   const decodedFrames: Awaited<ReturnType<typeof decodeNextLocalEvidenceBatch>>['frames']=[];
+   const decodedCheckpointMap=new Map<number,Awaited<ReturnType<typeof decodeNextLocalEvidenceBatch>>['frames'][number]>();
    let decodedEndOfStream=false;
    let decodedRotationDegrees=0;
    let decodeBatchCount=0;
-   while(!decodedEndOfStream && decodedFrames.length<500 && decodeBatchCount<5){
+   while(!decodedEndOfStream && decodedCheckpointMap.size<500 && decodeBatchCount<5){
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
     const batch=await decodeNextLocalEvidenceBatch(current.id,{maxFrames:100});
     if(cancelRequestedRef.current)throw new Error('ANALYSIS_CANCELLED_BY_USER');if(pauseRequestedRef.current)throw new Error('ANALYSIS_PAUSED_BY_USER');
     decodeBatchCount+=1;
     decodedRotationDegrees=batch.rotationDegrees;
-    decodedFrames.push(...batch.frames);
+    // decodeNextLocalEvidenceBatch returns the cumulative verified checkpoint set.
+    // Merge by sequence so previous batches are not duplicated in RAM or progress.
+    const uniqueFrameCount=mergeDecodedFrameCheckpoints(decodedCheckpointMap,batch.frames);
     decodedEndOfStream=batch.endOfStream;
-    setVisionTotalFrames(decodedFrames.length);
+    setVisionTotalFrames(uniqueFrameCount);
    }
+   const decodedFrames=getOrderedDecodedFrameCheckpoints(decodedCheckpointMap);
    if(!decodedEndOfStream)throw new Error('LOCAL_VIDEO_DECODE_INCOMPLETE: لم يكتمل فك الإطارات ضمن الحد الآمن البالغ 500 إطار؛ لم يتم اعتماد نتيجة جزئية.');
    const analysisFrames:SavedEvidenceFrame[]=decodedFrames.map(frame=>({
     index:frame.sequence,
