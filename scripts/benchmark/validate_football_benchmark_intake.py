@@ -14,7 +14,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-SHA256 = re.compile(r"^[0-9a-f]{64}$")
+SHA256 = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 SPLITS = {"TRAIN", "VALIDATION", "TEST"}
 
 
