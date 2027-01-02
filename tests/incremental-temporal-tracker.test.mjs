@@ -35,8 +35,9 @@ test('replayed last sequence is idempotent while sequence or timestamp regressio
   let state = createIncrementalTrackerState();
   state = advanceIncrementalTracker(state, { sequence: 1, timestampSeconds: 1, detections: [person(0.1)] });
   assert.equal(advanceIncrementalTracker(state, { sequence: 1, timestampSeconds: 1, detections: [person(0.1)] }), state);
-  assert.throws(() => advanceIncrementalTracker(state, { sequence: 0, timestampSeconds: 2, detections: [] }), /TRACKER_SEQUENCE_REGRESSION/);
-  assert.throws(() => advanceIncrementalTracker(state, { sequence: 2, timestampSeconds: 0.5, detections: [] }), /TRACKER_TIMESTAMP_REGRESSION/);
+  const next = advanceIncrementalTracker(state, { sequence: 2, timestampSeconds: 2, detections: [person(0.11)] });
+  assert.throws(() => advanceIncrementalTracker(next, { sequence: 1, timestampSeconds: 3, detections: [] }), /TRACKER_SEQUENCE_REGRESSION/);
+  assert.throws(() => advanceIncrementalTracker(next, { sequence: 3, timestampSeconds: 1.5, detections: [] }), /TRACKER_TIMESTAMP_REGRESSION/);
 });
 
 test('tracklets expire after bounded temporal gaps and verdicts remain disabled', () => {
