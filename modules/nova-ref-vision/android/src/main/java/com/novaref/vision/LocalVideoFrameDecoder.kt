@@ -36,7 +36,7 @@ object LocalVideoFrameDecoder {
     require(startAfterMs >= 0) { "INVALID_RESUME_TIMESTAMP" }
     require(intervalMs in 100L..60_000L) { "INVALID_FRAME_INTERVAL" }
     require(maxFrames in 1..MAX_FRAMES) { "INVALID_FRAME_LIMIT" }
-    require(startSequence in 1..MAX_FRAMES && startSequence + maxFrames - 1 <= MAX_FRAMES) { "INVALID_FRAME_SEQUENCE" }
+    require(startSequence >= 1 && startSequence <= Int.MAX_VALUE - maxFrames + 1) { "INVALID_FRAME_SEQUENCE" }
 
     val root = File(context.filesDir, "nova-ref-decoded-frames").canonicalFile
     if (!root.exists() && !root.mkdirs()) throw IllegalStateException("FRAME_DIRECTORY_CREATE_FAILED")

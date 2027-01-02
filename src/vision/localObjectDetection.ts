@@ -171,7 +171,7 @@ export async function decodeLocalVideoFrames(
   if (!Number.isInteger(startAfterMs) || startAfterMs < 0) throw new Error('INVALID_RESUME_TIMESTAMP');
   if (!Number.isInteger(intervalMs) || intervalMs < 100 || intervalMs > 60_000) throw new Error('INVALID_FRAME_INTERVAL');
   if (!Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > 500) throw new Error('INVALID_FRAME_LIMIT');
-  if (!Number.isInteger(startSequence) || startSequence < 1 || startSequence + maxFrames - 1 > 500) {
+  if (!Number.isInteger(startSequence) || startSequence < 1 || startSequence > 2_147_483_647 - maxFrames + 1) {
     throw new Error('INVALID_FRAME_SEQUENCE');
   }
   const result = await nativeVision().decodeVideoFrames(uri, jobId, startAfterMs, intervalMs, maxFrames, startSequence);
