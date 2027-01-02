@@ -128,6 +128,38 @@ async function readChunk(jobId: string, index: number, previous: string | null) 
   return { chunk, digest: (await file.digest('SHA-256')).toLowerCase() };
 }
 
+
+export async function createLocalAnalysisResultJob(input: {
+  jobId: string;
+  sourceVideoSha256: string;
+}): Promise<{ resultCount: number; nextSequence: number; chunkCount: number }> {
+  validateJobId(input.jobId);
+  validateHash(input.sourceVideoSha256);
+  return locked(async () => {
+    const existing = await readManifest(input.jobId);
+    if (existing) {
+      if (existing.sourceVideoSha256.toLowerCase() !== input.sourceVideoSha256.toLowerCase()) {
+        throw new Error('LOCAL_ANALYSIS_SOURCE_HASH_CHANGED');
+      }
+      return { resultCount: existing.resultCount, nextSequence: existing.nextSequence, chunkCount: existing.chunkCount };
+    }
+    const folder = directory(input.jobId);
+    folder.create({ idempotent: true, intermediates: true });
+    const initial: ResultManifest = {
+      schemaVersion: 1,
+      jobId: input.jobId,
+      sourceVideoSha256: input.sourceVideoSha256.toLowerCase(),
+      revision: 1,
+      chunkCount: 0,
+      resultCount: 0,
+      nextSequence: 1,
+      chainHeadSha256: null,
+    };
+    await writeImmutable(manifestFile(input.jobId, 1), JSON.stringify(initial));
+    return { resultCount: 0, nextSequence: 1, chunkCount: 0 };
+  });
+}
+
 export async function appendLocalAnalysisResultChunk(input: {
   jobId: string;
   sourceVideoSha256: string;
