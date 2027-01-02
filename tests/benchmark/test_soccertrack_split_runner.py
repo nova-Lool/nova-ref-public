@@ -95,13 +95,13 @@ class SoccerTrackMultiSequenceTrackEvalIntegrationTests(unittest.TestCase):
                 gt = dataset / f"{match_id}.txt"
                 pred = predictions / f"{match_id}.txt"
                 gt.write_text(
-                    f"1,1,{offset},0,10,10,1,1,1\\n"
-                    f"2,1,{offset + 1},0,10,10,1,1,1\\n",
+                    f"1,1,{offset},0,10,10,1,1,1\n"
+                    f"2,1,{offset + 1},0,10,10,1,1,1\n",
                     encoding="utf-8",
                 )
                 pred.write_text(
-                    f"1,7,{offset},0,10,10,1\\n"
-                    f"2,7,{offset + 1},0,10,10,1\\n",
+                    f"1,7,{offset},0,10,10,1\n"
+                    f"2,7,{offset + 1},0,10,10,1\n",
                     encoding="utf-8",
                 )
                 payload = gt.read_bytes()
