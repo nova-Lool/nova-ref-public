@@ -276,7 +276,54 @@ export default function AnalysisRoomScreen(){
    setError(message==='ANALYSIS_PAUSED_BY_USER'?'تم إيقاف التنفيذ مؤقتًا؛ نقاط فك الفيديو وإطاراتها محفوظة محليًا. سيُستكمل بعد إعادة فتح التطبيق، وقد يُعاد تشغيل رصد الإطارات.':message==='ANALYSIS_CANCELLED_BY_USER'?'تم إلغاء التحليل وتنظيف إطاراته المؤقتة.':message);
   }finally{cancelRequestedRef.current=false;pauseRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');}
  };
- runPipelineRef.current=runAutomaticLocalPipeline;
+
+ const runBoundedChunkedPipeline=async()=>{
+  if(!current||visionBusy)return;
+  cancelRequestedRef.current=false;pauseRequestedRef.current=false;
+  setAudit('running');setIntegrity(null);setVisionBusy(true);setPipelinePhase('verifying');setFailedPhase(null);
+  setError('');setVisionResults([]);setVisionProgress(0);setVisionTotalFrames(0);setChunkedSummary(null);setChunkedPage(null);
+  try{
+   const valid=await verifyLocalEvidence(current.id);
+   setIntegrity(valid);setAudit(valid?'passed':'failed');
+   if(!valid)throw new Error('EVIDENCE_INTEGRITY_FAILED: بصمة الفيديو أو أحد الإطارات لا تطابق السجل المحلي.');
+   const status=await getLocalVisionStatus();setModelStatus(status);
+   if(!status.modelAvailable)throw new Error('LOCAL_MODEL_UNAVAILABLE: نموذج الرصد المحلي غير متاح.');
+   setPipelinePhase('decoding');
+   const summary=await runChunkedLocalVideoAnalysis(current.id,{
+    shouldStop:()=>cancelRequestedRef.current?'cancel':pauseRequestedRef.current?'pause':null,
+    onProgress:progress=>{setVisionProgress(progress.completedFrames);setPipelinePhase('detecting');},
+   });
+   setChunkedSummary(summary);setVisionProgress(summary.completedFrames);setVisionTotalFrames(summary.completedFrames);
+   if(summary.status==='CANCELLED'){
+    setVisionResults([]);setChunkedPage(null);setError('تم إلغاء التحليل وتنظيف بيانات المهمة المحلية.');
+   }else if(summary.status==='PAUSED'){
+    setError('تم الإيقاف المؤقت بعد حفظ آخر دفعة مكتملة. اضغط استكمال التحليل لمتابعة المهمة المحلية نفسها.');
+   }else{
+    setPipelinePhase('saving');
+    if(summary.completedFrames===0)throw new Error('NO_DECODABLE_VIDEO_FRAMES');
+    const first=await loadLocalAnalysisPresentationPage({jobId:summary.jobId,pageIndex:0});
+    setVisionResults(first.frames);setChunkedPage({pageIndex:first.pageIndex,pageCount:first.pageCount,totalResults:first.totalResults});
+    setActiveTimelineFrame(first.frames[0]?.frame.imageFileName??null);
+    setError('اكتمل الرصد العام على دفعات محلية. النتائج المعروضة صفحة واحدة فقط؛ لا يوجد حكم تحكيمي.');
+    setFailedPhase(null);
+   }
+  }catch(e){
+   setFailedPhase('detecting');setError(e instanceof Error?e.message:'تعذر إكمال التحليل المحلي المقسّم.');
+  }finally{
+   cancelRequestedRef.current=false;pauseRequestedRef.current=false;setVisionBusy(false);setPipelinePhase('idle');
+  }
+ };
+ const loadChunkedPage=async(pageIndex:number)=>{
+  if(!chunkedSummary||chunkedSummary.status!=='COMPLETED'||chunkedPageBusy)return;
+  setChunkedPageBusy(true);
+  try{
+   const page=await loadLocalAnalysisPresentationPage({jobId:chunkedSummary.jobId,pageIndex});
+   setVisionResults(page.frames);setChunkedPage({pageIndex:page.pageIndex,pageCount:page.pageCount,totalResults:page.totalResults});
+   setActiveTimelineFrame(page.frames[0]?.frame.imageFileName??null);
+  }catch(e){setError(e instanceof Error?e.message:'تعذر تحميل صفحة النتائج والتحقق منها.');}
+  finally{setChunkedPageBusy(false);}
+ };
+ runPipelineRef.current=runBoundedChunkedPipeline;
  useEffect(()=>{
   if(!current||!modelStatus?.modelAvailable||loading)return;
   const evidenceId=current.id;
