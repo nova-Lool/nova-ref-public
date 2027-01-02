@@ -9,6 +9,7 @@ import { decodeLocalVideoFrames, deleteLocalDecodedFrames, probeLocalVideo, reso
 import {
   appendLocalAnalysisCheckpointChunk,
   createChunkedLocalAnalysisJob,
+  deleteChunkedLocalAnalysisJob,
   verifyLocalAnalysisCheckpointChain,
 } from './localAnalysisChunkStore';
 
@@ -301,4 +302,13 @@ export async function decodeNextChunkedLocalEvidenceBatch(
       height: resolved[index].height,
     })),
   };
+}
+
+
+/** Cancel and remove only this job's private decoded frames and chunk metadata. */
+export async function cancelChunkedLocalVideoAnalysis(evidenceId: string): Promise<void> {
+  const jobId = `job-${evidenceId}`;
+  await deleteLocalDecodedFrames(jobId);
+  deleteChunkedLocalAnalysisJob(jobId);
+  verifiedChunkChains.delete(jobId);
 }
