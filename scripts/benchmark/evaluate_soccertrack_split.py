@@ -88,11 +88,11 @@ def evaluate_split(
             pred_out = tracker_folder / "MOT17-train" / "NOVA_REF" / "data" / f"{sequence}.txt"
             length = _validate_and_stage(gt_by_match[match_id], predictions[match_id], gt_out, pred_out)
             (seq_dir / "seqinfo.ini").write_text(
-                "[Sequence]\\n"
-                f"name={sequence}\\n"
-                "imDir=img1\\nframeRate=25\\n"
-                f"seqLength={length}\\n"
-                "imWidth=1920\\nimHeight=1080\\nimExt=.jpg\\n",
+                "[Sequence]\n"
+                f"name={sequence}\n"
+                "imDir=img1\nframeRate=25\n"
+                f"seqLength={length}\n"
+                "imWidth=1920\nimHeight=1080\nimExt=.jpg\n",
                 encoding="utf-8",
             )
             seq_info[sequence] = length
@@ -181,10 +181,10 @@ def main() -> None:
             args.split, args.model_sha256, args.device, args.trackeval_root,
         )
     except (OSError, ValueError, RuntimeError, KeyError, json.JSONDecodeError) as exc:
-        parser.exit(2, f"INVALID: {exc}\\n")
+        parser.exit(2, f"INVALID: {exc}\n")
     rendered = json.dumps(report, indent=2, sort_keys=True)
     if args.output:
-        args.output.write_text(rendered + "\\n", encoding="utf-8")
+        args.output.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
 
 
