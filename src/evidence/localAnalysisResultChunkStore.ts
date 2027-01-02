@@ -268,3 +268,9 @@ export async function verifyLocalAnalysisResultChain(jobId: string): Promise<boo
       previous !== manifest.chainHeadSha256) throw new Error('LOCAL_RESULT_MANIFEST_MISMATCH');
   return true;
 }
+
+ 
+export function deleteLocalAnalysisResultJob(jobId: string): void {
+  const folder = directory(jobId);
+  if (folder.exists) folder.delete();
+}
