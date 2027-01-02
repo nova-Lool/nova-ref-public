@@ -13,7 +13,9 @@ import {
   verifyLocalAnalysisCheckpointChain,
   readLocalAnalysisCheckpointChunk,
 } from './localAnalysisChunkStore';
-import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, deleteLocalAnalysisResultJob, verifyLocalAnalysisResultChain, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
+import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, deleteLocalAnalysisResultJob, readLocalAnalysisResultChunk, verifyLocalAnalysisResultChain, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
+import { deleteLocalIncrementalTrackerState, loadLocalIncrementalTrackerState, saveLocalIncrementalTrackerState } from './localIncrementalTrackerStore';
+import { advanceIncrementalTracker } from '../vision/incrementalTemporalTracker.mjs';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -314,6 +316,7 @@ export async function cancelChunkedLocalVideoAnalysis(evidenceId: string): Promi
   await deleteLocalDecodedFrames(jobId);
   deleteChunkedLocalAnalysisJob(jobId);
   deleteLocalAnalysisResultJob(jobId);
+  deleteLocalIncrementalTrackerState(jobId);
   verifiedChunkChains.delete(jobId);
 }
 
@@ -353,6 +356,29 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
   });
   if (!(await verifyLocalAnalysisCheckpointChain(jobId))) throw new Error('LOCAL_CHECKPOINT_CHAIN_NOT_VERIFIED');
   if (!(await verifyLocalAnalysisResultChain(jobId))) throw new Error('LOCAL_RESULT_CHAIN_NOT_VERIFIED');
+
+  // Reconcile a tracker checkpoint that may lag a committed inference chunk
+  // after process death. Replay only compact persisted detection metadata.
+  let trackerState = await loadLocalIncrementalTrackerState({
+    jobId,
+    sourceVideoSha256: source.sha256,
+  });
+  for (let chunkIndex = 1; chunkIndex <= resultProgress.chunkCount; chunkIndex += 1) {
+    const savedResults = await readLocalAnalysisResultChunk({ jobId, chunkIndex });
+    for (const saved of savedResults) {
+      if (saved.sequence <= trackerState.lastSequence) continue;
+      trackerState = advanceIncrementalTracker(trackerState, {
+        sequence: saved.sequence,
+        timestampSeconds: saved.result.timestampSeconds,
+        detections: saved.result.detections,
+      });
+    }
+  }
+  await saveLocalIncrementalTrackerState({
+    jobId,
+    sourceVideoSha256: source.sha256,
+    state: trackerState,
+  });
 
   let frames: LocalDecodedVideoFrame[] = [];
   let endOfStream = false;
@@ -431,6 +457,19 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
     jobId,
     sourceVideoSha256: source.sha256,
     results,
+  });
+  for (const record of results) {
+    if (record.sequence <= trackerState.lastSequence) continue;
+    trackerState = advanceIncrementalTracker(trackerState, {
+      sequence: record.sequence,
+      timestampSeconds: record.result.timestampSeconds,
+      detections: record.result.detections,
+    });
+  }
+  await saveLocalIncrementalTrackerState({
+    jobId,
+    sourceVideoSha256: source.sha256,
+    state: trackerState,
   });
   return {
     jobId,
