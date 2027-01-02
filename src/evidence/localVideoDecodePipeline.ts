@@ -13,7 +13,7 @@ import {
   verifyLocalAnalysisCheckpointChain,
   readLocalAnalysisCheckpointChunk,
 } from './localAnalysisChunkStore';
-import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
+import { appendLocalAnalysisResultChunk, createLocalAnalysisResultJob, deleteLocalAnalysisResultJob, type PersistedLocalFrameResult } from './localAnalysisResultChunkStore';
 
 export type LocalVideoDecodeProgress = {
   job: LocalAnalysisJob;
@@ -314,6 +314,7 @@ export async function cancelChunkedLocalVideoAnalysis(evidenceId: string): Promi
   const jobId = `job-${evidenceId}`;
   await deleteLocalDecodedFrames(jobId);
   deleteChunkedLocalAnalysisJob(jobId);
+  deleteLocalAnalysisResultJob(jobId);
   verifiedChunkChains.delete(jobId);
 }
 
