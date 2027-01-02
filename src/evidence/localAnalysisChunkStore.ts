@@ -15,6 +15,7 @@ export type ChunkedLocalCheckpoint = {
 type CheckpointChunk = {
   schemaVersion: 1;
   jobId: string;
+  sourceVideoSha256: string;
   chunkIndex: number;
   firstSequence: number;
   lastSequence: number;
@@ -109,16 +110,13 @@ function validateManifest(value: unknown, expectedJobId?: string): ChunkManifest
 async function readLatestManifest(jobId: string): Promise<ChunkManifest | null> {
   const folder = jobDirectory(jobId);
   if (!folder.exists) return null;
-  let latest: ChunkManifest | null = null;
-  for (const entry of folder.list()) {
-    if (!(entry instanceof File) || !/^manifest-rev-\\d{8}\\.json$/.test(entry.name)) continue;
-    try {
-      const candidate = validateManifest(JSON.parse(await entry.text()), jobId);
-      if (!latest || candidate.revision > latest.revision) latest = candidate;
-    } catch {
-      // An incomplete newer manifest is ignored; the previous committed revision remains authoritative.
-    }
-  }
+  const manifestEntries = folder.list().filter((entry): entry is File =>
+    entry instanceof File && /^manifest-rev-\\d{8}\\.json$/.test(entry.name),
+  ).sort((a, b) => a.name.localeCompare(b.name));
+  if (manifestEntries.length === 0) return null;
+  // A committed manifest filename with invalid content is corruption, not a reason to roll back.
+  const newest = manifestEntries[manifestEntries.length - 1];
+  const latest = validateManifest(JSON.parse(await newest.text()), jobId);
   if (latest) {
     const expectedName = `manifest-rev-${String(latest.revision).padStart(8, '0')}.json`;
     if (!manifestFile(jobId, latest.revision).exists || expectedName.length === 0) throw new Error('LOCAL_CHUNK_MANIFEST_MISSING');
@@ -153,6 +151,7 @@ async function readAndVerifyChunk(
   if (
     chunk.schemaVersion !== SCHEMA_VERSION ||
     chunk.jobId !== jobId ||
+    !/^[a-fA-F0-9]{64}$/.test(chunk.sourceVideoSha256) ||
     chunk.chunkIndex !== index ||
     !Array.isArray(chunk.checkpoints) ||
     chunk.checkpoints.length < 1 ||
@@ -237,15 +236,21 @@ export async function appendLocalAnalysisCheckpointChunk(input: {
       throw new Error('LOCAL_ANALYSIS_SOURCE_HASH_CHANGED');
     }
 
-    const chunkIndex = Math.floor(current.completedFrames / LOCAL_ANALYSIS_CHECKPOINT_CHUNK_SIZE) + 1;
+    const chunkIndex = current.checkpointChunkCount + 1;
     const expectedFirstSequence = current.nextSequence;
     if (checkpoints[0].sequence !== expectedFirstSequence) {
-      // Exact replay of the most recently committed full chunk is idempotent.
-      const replayIndex = Math.floor((checkpoints[0].sequence - 1) / LOCAL_ANALYSIS_CHECKPOINT_CHUNK_SIZE) + 1;
-      const replayFile = chunkFile(input.jobId, replayIndex);
-      if (!replayFile.exists) throw new Error('LOCAL_CHECKPOINT_SEQUENCE_CONFLICT');
-      const replay = await readAndVerifyChunk(input.jobId, replayIndex, replayIndex === 1 ? null : (await readAndVerifyChunk(input.jobId, replayIndex - 1, null)).digest);
-      if (JSON.stringify(replay.chunk.checkpoints) !== JSON.stringify(checkpoints)) {
+      // Exact replay of any committed chunk is idempotent; partial or altered replays fail closed.
+      let replayPreviousDigest: string | null = null;
+      let replayFound: { chunk: CheckpointChunk; digest: string } | null = null;
+      for (let index = 1; index <= current.checkpointChunkCount; index += 1) {
+        const candidate = await readAndVerifyChunk(input.jobId, index, replayPreviousDigest);
+        if (candidate.chunk.firstSequence === checkpoints[0].sequence) {
+          replayFound = candidate;
+          break;
+        }
+        replayPreviousDigest = candidate.digest;
+      }
+      if (!replayFound || JSON.stringify(replayFound.chunk.checkpoints) !== JSON.stringify(checkpoints)) {
         throw new Error('LOCAL_CHECKPOINT_REPLAY_CONFLICT');
       }
       return current;
@@ -266,6 +271,7 @@ export async function appendLocalAnalysisCheckpointChunk(input: {
     const expectedChunk: CheckpointChunk = {
       schemaVersion: SCHEMA_VERSION,
       jobId: input.jobId,
+      sourceVideoSha256: current.sourceVideoSha256,
       chunkIndex,
       firstSequence: checkpoints[0].sequence,
       lastSequence: checkpoints[checkpoints.length - 1].sequence,
@@ -276,7 +282,7 @@ export async function appendLocalAnalysisCheckpointChunk(input: {
     if (destination.exists) {
       // Recover a chunk committed to disk just before process death.
       const recovered = await readAndVerifyChunk(input.jobId, chunkIndex, current.chainHeadSha256);
-      if (JSON.stringify(recovered.chunk) !== JSON.stringify(expectedChunk)) {
+      if (recovered.chunk.sourceVideoSha256.toLowerCase() !== current.sourceVideoSha256.toLowerCase() || JSON.stringify(recovered.chunk) !== JSON.stringify(expectedChunk)) {
         throw new Error('LOCAL_CHECKPOINT_ORPHAN_CONFLICT');
       }
       chunkDigest = recovered.digest;
