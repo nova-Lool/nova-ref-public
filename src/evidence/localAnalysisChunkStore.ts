@@ -351,3 +351,10 @@ export async function verifyLocalAnalysisCheckpointChain(jobId: string): Promise
   ) throw new Error('LOCAL_CHECKPOINT_CHAIN_MANIFEST_MISMATCH');
   return true;
 }
+
+
+/** Remove only the validated private chunk directory for one cancelled/removed job. */
+export function deleteChunkedLocalAnalysisJob(jobId: string): void {
+  const folder = jobDirectory(jobId);
+  if (folder.exists) folder.delete();
+}
