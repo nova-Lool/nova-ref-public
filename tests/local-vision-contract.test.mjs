@@ -102,7 +102,11 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.match(screen, /decodeNextLocalEvidenceBatch/);
   assert.match(screen, /maxFrames:100/);
   assert.match(screen, /decodeBatchCount<5/);
-  assert.match(screen, /decodedFrames\.push\(\.\.\.batch\.frames\)/);
+  assert.match(screen, /mergeDecodedFrameCheckpoints\(decodedCheckpointMap,batch\.frames\)/);
+  assert.match(screen, /decodedCheckpointMap\.size<500/);
+  assert.match(screen, /getOrderedDecodedFrameCheckpoints\(decodedCheckpointMap\)/);
+  const checkpointMerge = readFileSync(new URL("../src/evidence/decodedFrameCheckpointMerge.mjs", import.meta.url), "utf8");
+  assert.match(checkpointMerge, /LOCAL_DECODE_CHECKPOINT_CONFLICT/);
   assert.ok(screen.includes("(index+1)%5===0"), "UI updates must be throttled every five frames");
   assert.ok(screen.includes("index===analysisFrames.length-1"), "the final frame must always flush progress");
   assert.ok(screen.includes("visionResults.filter(({frame})=>frame.imageFileName===activeTimelineFrame)"), "only the selected evidence frame should render");
@@ -205,7 +209,11 @@ test("local analysis can reconstruct persisted frame checkpoints after app proce
   assert.match(pipeline, /Return the complete verified checkpoint set/);
   assert.match(pipeline, /job\.checkpoints\.map/);
   assert.match(pipeline, /resolveLocalDecodedFrames/);
-  assert.match(screen, /decodedFrames\.push\(\.\.\.batch\.frames\)/);
+  assert.match(screen, /mergeDecodedFrameCheckpoints\(decodedCheckpointMap,batch\.frames\)/);
+  assert.match(screen, /decodedCheckpointMap\.size<500/);
+  assert.match(screen, /getOrderedDecodedFrameCheckpoints\(decodedCheckpointMap\)/);
+  const checkpointMerge = readFileSync(new URL("../src/evidence/decodedFrameCheckpointMerge.mjs", import.meta.url), "utf8");
+  assert.match(checkpointMerge, /LOCAL_DECODE_CHECKPOINT_CONFLICT/);
 });
 
 test("cancelling a local analysis marks its job terminal and deletes only its private frames", () => {
