@@ -304,7 +304,7 @@ export default function AnalysisRoomScreen(){
     const first=await loadLocalAnalysisPresentationPage({jobId:summary.jobId,pageIndex:0});
     setVisionResults(first.frames);setChunkedPage({pageIndex:first.pageIndex,pageCount:first.pageCount,totalResults:first.totalResults});
     setActiveTimelineFrame(first.frames[0]?.frame.imageFileName??null);
-    setError('اكتمل الرصد العام على دفعات محلية. النتائج المعروضة صفحة واحدة فقط؛ لا يوجد حكم تحكيمي.');
+    setError('');
     setFailedPhase(null);
    }
   }catch(e){
