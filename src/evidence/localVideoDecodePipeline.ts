@@ -214,6 +214,8 @@ export type LocalVideoDecodeChunkProgress = {
 };
 
 const verifiedChunkChains = new Set<string>();
+const verifiedAnalysisCheckpointChains = new Set<string>();
+const verifiedAnalysisResultChains = new Set<string>();
 
 /**
  * Decode and persist one small append-only checkpoint chunk.
@@ -318,6 +320,8 @@ export async function cancelChunkedLocalVideoAnalysis(evidenceId: string): Promi
   deleteLocalAnalysisResultJob(jobId);
   deleteLocalIncrementalTrackerState(jobId);
   verifiedChunkChains.delete(jobId);
+  verifiedAnalysisCheckpointChains.delete(jobId);
+  verifiedAnalysisResultChains.delete(jobId);
 }
 
 
@@ -354,8 +358,14 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
     jobId,
     sourceVideoSha256: source.sha256,
   });
-  if (!(await verifyLocalAnalysisCheckpointChain(jobId))) throw new Error('LOCAL_CHECKPOINT_CHAIN_NOT_VERIFIED');
-  if (!(await verifyLocalAnalysisResultChain(jobId))) throw new Error('LOCAL_RESULT_CHAIN_NOT_VERIFIED');
+  if (!verifiedAnalysisCheckpointChains.has(jobId)) {
+    if (!(await verifyLocalAnalysisCheckpointChain(jobId))) throw new Error('LOCAL_CHECKPOINT_CHAIN_NOT_VERIFIED');
+    verifiedAnalysisCheckpointChains.add(jobId);
+  }
+  if (!verifiedAnalysisResultChains.has(jobId)) {
+    if (!(await verifyLocalAnalysisResultChain(jobId))) throw new Error('LOCAL_RESULT_CHAIN_NOT_VERIFIED');
+    verifiedAnalysisResultChains.add(jobId);
+  }
 
   // Reconcile a tracker checkpoint that may lag a committed inference chunk
   // after process death. Replay only compact persisted detection metadata.
@@ -363,22 +373,26 @@ export async function analyzeNextChunkedLocalEvidenceBatch(
     jobId,
     sourceVideoSha256: source.sha256,
   });
-  for (let chunkIndex = 1; chunkIndex <= resultProgress.chunkCount; chunkIndex += 1) {
-    const savedResults = await readLocalAnalysisResultChunk({ jobId, chunkIndex });
-    for (const saved of savedResults) {
-      if (saved.sequence <= trackerState.lastSequence) continue;
-      trackerState = advanceIncrementalTracker(trackerState, {
-        sequence: saved.sequence,
-        timestampSeconds: saved.result.timestampSeconds,
-        detections: saved.result.detections,
-      });
+  // Normal batches already have a tracker snapshot at the committed result head.
+  // Replay old chunks only after a crash left the tracker behind committed results.
+  if (trackerState.lastSequence < resultProgress.resultCount) {
+    for (let chunkIndex = 1; chunkIndex <= resultProgress.chunkCount; chunkIndex += 1) {
+      const savedResults = await readLocalAnalysisResultChunk({ jobId, chunkIndex });
+      for (const saved of savedResults) {
+        if (saved.sequence <= trackerState.lastSequence) continue;
+        trackerState = advanceIncrementalTracker(trackerState, {
+          sequence: saved.sequence,
+          timestampSeconds: saved.result.timestampSeconds,
+          detections: saved.result.detections,
+        });
+      }
     }
+    await saveLocalIncrementalTrackerState({
+      jobId,
+      sourceVideoSha256: source.sha256,
+      state: trackerState,
+    });
   }
-  await saveLocalIncrementalTrackerState({
-    jobId,
-    sourceVideoSha256: source.sha256,
-    state: trackerState,
-  });
 
   let frames: LocalDecodedVideoFrame[] = [];
   let endOfStream = false;
