@@ -111,7 +111,7 @@ test("one-tap local pipeline verifies evidence before running any on-device infe
   assert.ok(screen.includes("index===analysisFrames.length-1"), "the final frame must always flush progress");
   assert.ok(screen.includes("visionResults.filter(({frame})=>frame.imageFileName===activeTimelineFrame)"), "only the selected evidence frame should render");
   assert.doesNotMatch(screen, /decodedFrames\.splice\(0,decodedFrames\.length,\.\.\.batch\.frames\)/);
-  assert.match(screen, /decodedFrames\.length<500/);
+  assert.match(screen, /decodedCheckpointMap\.size<500/);
   assert.match(screen, /LOCAL_VIDEO_DECODE_INCOMPLETE/);
   assert.match(screen, /عينة زمنية متباعدة بحد أقصى 500 إطار/);
   assert.match(screen, /ليست معالجة لكل إطار/);
